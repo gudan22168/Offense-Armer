@@ -19,8 +19,10 @@ public class NitroGlowParticle extends TextureSheetParticle {
         super(level, x, y, z, 0, 0, 0);
         this.sprites = sprites;
         this.setSpriteFromAge(sprites);
-        this.lifetime = 16;
-        this.quadSize = 0.22f + level.random.nextFloat() * 0.12f;
+        this.lifetime = 13;
+        setColor(0.55f, 0.91f, 1f);
+        alpha = 0.78f;
+        this.quadSize = 0.16f + level.random.nextFloat() * 0.09f;
         this.gravity = 0.0f;
         this.hasPhysics = false;
         this.xd = xs;
@@ -33,7 +35,12 @@ public class NitroGlowParticle extends TextureSheetParticle {
         super.tick();
         this.setSpriteFromAge(this.sprites);
         this.quadSize *= 0.94f;
-        this.alpha = 1.0f - (float) this.age / (float) this.lifetime;
+        this.alpha = 0.78f * Math.max(0, 1.0f - (float) age / lifetime);
+    }
+
+    @Override
+    protected int getLightColor(float partialTick) {
+        return net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
     }
 
     @Override

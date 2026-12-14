@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -51,6 +53,54 @@ public class IndustryTests {
                 "Cannot craft " + id);
         var advancement = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "recipes/misc/" + id.getPath());
         test.assertTrue(level.getServer().getAdvancements().get(advancement) != null, "Missing unlock " + id);
+    }
+
+    private static double heightAt(VoxelShape shape, double x, double z) {
+        // VoxelShape.max 按轴循环取其余两个坐标，Y 轴对应 Z、X。
+        return shape.max(Direction.Axis.Y, z, x);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void rodFitsAllFourCorners(GameTestHelper test) {
+        plant(test);
+        var master = test.absolutePos(PLANT);
+        var level = test.getLevel();
+        for (boolean installed : new boolean[]{false, true, false}) {
+            GeothermalPlantBlock.setRodState(level, master, installed);
+            for (int x = 0; x < 2; x++) {
+                for (int z = 0; z < 2; z++) {
+                    BlockPos pos = master.offset(x, 0, z);
+                    var state = level.getBlockState(pos);
+                    var shape = state.getCollisionShape(level, pos);
+                    double u = x == 0 ? 0.95 : 0.05;
+                    double v = z == 0 ? 0.95 : 0.05;
+                    test.assertTrue(heightAt(shape, u, v) == (installed ? 1 : 6.5 / 16),
+                            "Rod height mismatch at " + pos);
+                    test.assertTrue(heightAt(shape, 1-u, 1-v) == 12.5 / 16,
+                            "Heat exchanger mismatch at " + pos);
+                }
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void generatorOutlineRotates(GameTestHelper test) {
+        var block = ModBlocks.NITROGEN_GENERATOR.get();
+        var level = test.getLevel();
+        var pos = test.absolutePos(GENERATOR);
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            var state = block.defaultBlockState().setValue(NitrogenGeneratorBlock.FACING, facing);
+            double x = 0.5 + facing.getStepX() * 0.35;
+            double z = 0.5 + facing.getStepZ() * 0.35;
+            var tanks = state.getShape(level, pos);
+            var cabinet = state.setValue(NitrogenGeneratorBlock.PART, NitrogenGeneratorBlock.Part.RIGHT)
+                    .getShape(level, pos);
+            test.assertTrue(heightAt(tanks, x, z) == 5.5 / 16
+                    && heightAt(tanks, 1-x, 1-z) == 12.0 / 16
+                    && heightAt(cabinet, x, z) == 1, "Generator orientation " + facing);
+        }
+        test.succeed();
     }
 
     @GameTest(template = "test_empty")

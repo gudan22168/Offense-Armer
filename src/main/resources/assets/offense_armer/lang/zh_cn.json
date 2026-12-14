@@ -74,5 +74,8 @@
   "tooltip.offense_armer.guide.generator": "保持主机上方通风。可用玻璃瓶右键装取液氮。",
   "tooltip.offense_armer.guide.rod": "右键电站安装。每抽取一格源熔岩消耗耐久。",
   "tooltip.offense_armer.guide.sieve": "放入已通电的制氮机，每次分离消耗 1 点耐久。",
-  "tooltip.offense_armer.guide.linker": "右键选择电站，潜行右键连接用电设备。"
+  "tooltip.offense_armer.guide.linker": "右键选择电站，潜行右键连接用电设备。",
+  "gui.offense_armer.filter": "分子筛",
+  "gui.offense_armer.active": "开启",
+  "gui.offense_armer.idle": "待机"
 }

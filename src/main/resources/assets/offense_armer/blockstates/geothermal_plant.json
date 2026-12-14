@@ -1,28 +1,72 @@
 {
-  "variants": {
-    "part=nw,has_rod=false": {
-      "model": "offense_armer:block/geo_plant_nw"
+  "multipart": [
+    {
+      "when": {
+        "part": "nw"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_nw"
+      }
     },
-    "part=nw,has_rod=true": {
-      "model": "offense_armer:block/geo_plant_nw_on"
+    {
+      "when": {
+        "part": "nw",
+        "has_rod": "true"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_nw_on"
+      }
     },
-    "part=ne,has_rod=false": {
-      "model": "offense_armer:block/geo_plant_ne"
+    {
+      "when": {
+        "part": "ne"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_ne"
+      }
     },
-    "part=ne,has_rod=true": {
-      "model": "offense_armer:block/geo_plant_ne_on"
+    {
+      "when": {
+        "part": "ne",
+        "has_rod": "true"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_ne_on"
+      }
     },
-    "part=sw,has_rod=false": {
-      "model": "offense_armer:block/geo_plant_sw"
+    {
+      "when": {
+        "part": "sw"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_sw"
+      }
     },
-    "part=sw,has_rod=true": {
-      "model": "offense_armer:block/geo_plant_sw_on"
+    {
+      "when": {
+        "part": "sw",
+        "has_rod": "true"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_sw_on"
+      }
     },
-    "part=se,has_rod=false": {
-      "model": "offense_armer:block/geo_plant_se"
+    {
+      "when": {
+        "part": "se"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_se"
+      }
     },
-    "part=se,has_rod=true": {
-      "model": "offense_armer:block/geo_plant_se_on"
+    {
+      "when": {
+        "part": "se",
+        "has_rod": "true"
+      },
+      "apply": {
+        "model": "offense_armer:block/geo_plant_se_on"
+      }
     }
-  }
+  ]
 }

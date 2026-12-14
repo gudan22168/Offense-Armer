@@ -15,6 +15,8 @@ import net.minecraft.world.item.ItemStack;
  * 制氮机容器菜单：1 个碳分子筛槽 + 电量、空气、氮气和机器状态+ 玩家背包。
  */
 public class NitrogenGeneratorMenu extends AbstractContainerMenu {
+    static final int FILTER_X = 167;
+    static final int FILTER_Y = 43;
     public static final int SLOT_SIEVE = 0;
     public static final int DATA_ENERGY = 0;
     public static final int DATA_AIR = 1;
@@ -44,8 +46,8 @@ public class NitrogenGeneratorMenu extends AbstractContainerMenu {
         this.machine = machine;
         this.data = data;
 
-        // 分子筛槽（GUI 背景在 89,33，物品在 90,34）
-        this.addSlot(new Slot(container, 0, 90, 34) {
+        // 仪表右侧的分子筛槽
+        this.addSlot(new Slot(container, 0, FILTER_X, FILTER_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.getItem() instanceof CarbonSieveItem;
@@ -55,12 +57,12 @@ public class NitrogenGeneratorMenu extends AbstractContainerMenu {
         // 玩家背包 3x9
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 9 + col * 18, 85 + row * 18));
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 21 + col * 18, 117 + row * 18));
             }
         }
         // 快捷栏
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 9 + col * 18, 143));
+            this.addSlot(new Slot(playerInventory, col, 21 + col * 18, 175));
         }
 
         this.addDataSlots(data);

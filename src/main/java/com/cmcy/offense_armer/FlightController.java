@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForgeMod;
 
 /**
@@ -57,14 +58,15 @@ public final class FlightController {
                 || !player.getAbilities().flying) {
             return;
         }
-        boolean moved = ability.updateFlightPosition(player.position());
+        var movement = ability.updateFlightPosition(player.position());
         if (ability.isBursting()) {
             if (player.isShiftKeyDown()) {
                 digDownward(player);
-            } else if (moved) {
+            } else if (movement.lengthSqr() > 1.0E-6) {
                 breakBlocksInPath(player);
             }
-            AbilityEffects.spawnMachRing(player);
+            AbilityEffects.spawnMachRing(player, player.isShiftKeyDown()
+                    ? new Vec3(0, -1, 0) : movement);
         }
     }
 

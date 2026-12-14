@@ -1,6 +1,7 @@
 package com.cmcy.offense_armer;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,6 +18,21 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class StabilityTests {
     private static final BlockPos CENTER = new BlockPos(3, 2, 3);
+
+    @GameTest(template = "test_empty")
+    public static void flightSkipsTeleport(GameTestHelper test) {
+        var ability = new NitrogenAbility(5, 100, true);
+        var start = new Vec3(1, 70, 2);
+        test.assertTrue(ability.updateFlightPosition(start).equals(Vec3.ZERO), "Unexpected launch movement");
+        test.assertTrue(ability.updateTrailPosition(start).equals(Vec3.ZERO), "Stale trail");
+        var end = start.add(40, 0, 0);
+        test.assertTrue(ability.updateFlightPosition(end).equals(Vec3.ZERO), "Teleport triggered burst");
+        test.assertTrue(ability.updateTrailPosition(end).equals(Vec3.ZERO), "Teleport left a trail");
+        var step = new Vec3(0, -1, 0.5);
+        test.assertTrue(ability.updateFlightPosition(end.add(step)).equals(step), "Flight direction lost");
+        test.assertTrue(ability.updateTrailPosition(end.add(step)).equals(step), "Trail direction lost");
+        test.succeed();
+    }
 
     @GameTest(template = "test_empty")
     public static void plantRemovalAndRodChange(GameTestHelper test) {

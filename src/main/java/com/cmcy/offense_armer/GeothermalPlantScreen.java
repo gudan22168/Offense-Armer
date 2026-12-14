@@ -13,13 +13,12 @@ public class GeothermalPlantScreen extends AbstractContainerScreen<GeothermalPla
     private static final int ROW_H = 22;
     private static final int FOOTER = ROW_Y + ROW_H * ClientPlantLinks.ROWS + 3;
     private static final int H = FOOTER + 25;
-    private static final int BG = 0xFF0E141C;
-    private static final int PANEL = 0xFF192634;
-    private static final int HOVER = 0xFF294050;
-    private static final int ACCENT = 0xFF5CE0D4;
-    private static final int TEXT = 0xFFDFE8F0;
-    private static final int DIM = 0xFF98AEC0;
-    private static final int WARN = 0xFFFFBA74;
+    private static final int PANEL = IndustrialUi.PANEL;
+    private static final int HOVER = 0xFF344A59;
+    private static final int ACCENT = IndustrialUi.AMBER;
+    private static final int TEXT = IndustrialUi.TEXT;
+    private static final int DIM = IndustrialUi.DIM;
+    private static final int WARN = 0xFFFF9D75;
     private int confirmTicks;
 
     public GeothermalPlantScreen(GeothermalPlantMenu menu, Inventory inv, Component title) {
@@ -50,17 +49,13 @@ public class GeothermalPlantScreen extends AbstractContainerScreen<GeothermalPla
     @Override
     protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
         int x = leftPos, y = topPos;
-        g.fill(x, y, x + W, y + H, BG);
-        g.fill(x, y, x + W, y + 2, ACCENT);
-        g.fill(x, y + 23, x + W, y + 24, HOVER);
-        g.fill(x, y + 79, x + W, y + 80, HOVER);
+        IndustrialUi.chassis(g, x, y, W, H, ACCENT);
+        g.fill(x + 7, y + 62, x + W - 7, y + 76, IndustrialUi.WELL);
     }
 
     private void bar(GuiGraphics g, int x, int y, int width, int value, int max) {
-        g.fill(x, y, x + width, y + 5, 0xFF070C12);
-        if (max > 0 && value > 0) {
-            g.fill(x, y, x + (int) ((long) width * Math.min(value, max) / max), y + 5, ACCENT);
-        }
+        IndustrialUi.gauge(g, x, y, width, 5, max > 0 ? (float) value / max : 0f,
+                width > 100 ? ACCENT : IndustrialUi.MINT, width > 100 ? 20 : 5);
     }
 
     private void right(GuiGraphics g, Component text, int y, int color) {
@@ -79,8 +74,8 @@ public class GeothermalPlantScreen extends AbstractContainerScreen<GeothermalPla
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         int mx = mouseX - leftPos, my = mouseY - topPos;
-        g.drawString(font, title, 10, 9, ACCENT, false);
-        right(g, Component.literal(menu.getOutput() + " FE/t"), 9, TEXT);
+        g.drawString(font, title, 15, 9, TEXT, false);
+        right(g, Component.literal(menu.getOutput() + " FE/t"), 9, ACCENT);
         int energy = menu.getEnergy();
         int max = GeothermalPlantBlockEntity.MAX_ENERGY;
         g.drawString(font, energy + " / " + max + " FE", 10, 29, TEXT, false);
@@ -98,7 +93,7 @@ public class GeothermalPlantScreen extends AbstractContainerScreen<GeothermalPla
             case 0 -> label("scanning");
             default -> label("found", scan);
         };
-        g.drawString(font, status, 10, 65, scan == -4 ? WARN : ACCENT, false);
+        g.drawString(font, status, 12, 65, scan == -4 ? WARN : ACCENT, false);
         var page = menu.page();
         g.drawString(font, label("devices", page.total()), 10, 84, DIM, false);
         right(g, label("charge"), 84, DIM);
@@ -112,7 +107,7 @@ public class GeothermalPlantScreen extends AbstractContainerScreen<GeothermalPla
             if (link.energy() >= 0) {
                 bar(g, 154, y + 12, 62, link.energy(), link.max());
                 int percent = (int) (100L * link.energy() / Math.max(1, link.max()));
-                g.drawString(font, percent + "%", 154, y + 2, ACCENT, false);
+                g.drawString(font, percent + "%", 154, y + 2, IndustrialUi.MINT, false);
             } else {
                 g.drawString(font, label("offline"), 154, y + 6, WARN, false);
             }

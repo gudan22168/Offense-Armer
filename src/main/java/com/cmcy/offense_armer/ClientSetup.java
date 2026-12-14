@@ -65,7 +65,7 @@ public class ClientSetup {
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
         for (PlayerSkin.Model skin : event.getSkins()) {
             PlayerRenderer renderer = event.getSkin(skin);
-            renderer.addLayer(new NitrogenShellLayer(renderer));
+            renderer.addLayer(new NitrogenShellLayer(renderer, skin == PlayerSkin.Model.SLIM));
         }
     }
 }

@@ -4,98 +4,81 @@ import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
-/**
- * 制氮机 GUI：背景 + 电量/空气/氮气三条竖条。
- */
 public class NitrogenGeneratorScreen extends AbstractContainerScreen<NitrogenGeneratorMenu> {
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/gui/nitrogen_generator.png");
-    private static final ResourceLocation BAR_FRAME =
-            ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/gui/bar_frame.png");
-    private static final ResourceLocation BAR_ENERGY =
-            ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/gui/bar_fill_energy.png");
-    private static final ResourceLocation BAR_AIR =
-            ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/gui/bar_fill_air.png");
-    private static final ResourceLocation BAR_NITROGEN =
-            ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/gui/bar_fill_nitrogen.png");
+    private final ItemStack bottle = new ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get());
 
-    private static final int BAR_W = 14;
-    private static final int BAR_H = 40;
-    private static final int MAX_FE = NitrogenGeneratorBlockEntity.MAX_ENERGY;
-    private static final int MAX_AIR = NitrogenGeneratorBlockEntity.MAX_AIR;
-    private static final int MAX_N2 = NitrogenGeneratorBlockEntity.MAX_NITROGEN;
-
-    public NitrogenGeneratorScreen(NitrogenGeneratorMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title);
-        this.imageWidth = 176;
-        this.imageHeight = 166;
+    public NitrogenGeneratorScreen(NitrogenGeneratorMenu menu, Inventory inv, Component title) {
+        super(menu, inv, title);
+        imageWidth = 202;
+        imageHeight = 202;
     }
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
-        g.blit(TEXTURE, leftPos, topPos, 0, 0f, 0f, imageWidth, imageHeight, imageWidth, imageHeight);
-        renderBar(g, leftPos + 49, topPos + 22, menu.getEnergy(), MAX_FE, BAR_ENERGY);
-        renderBar(g, leftPos + 69, topPos + 22, menu.getAir(), MAX_AIR, BAR_AIR);
-        renderBar(g, leftPos + 113, topPos + 22, menu.getNitrogen(), MAX_N2, BAR_NITROGEN);
+        int x = leftPos, y = topPos;
+        IndustrialUi.chassis(g, x, y, imageWidth, imageHeight, IndustrialUi.MINT);
+        g.fill(x + 154, y + 28, x + 194, y + 75, IndustrialUi.PANEL);
+        for (var slot : menu.slots) {
+            IndustrialUi.slot(g, x + slot.x, y + slot.y,
+                    slot.index == NitrogenGeneratorMenu.SLOT_SIEVE ? IndustrialUi.MINT : IndustrialUi.EDGE);
+        }
+        g.fill(x + 8, y + 80, x + 194, y + 98, IndustrialUi.WELL);
     }
 
-    private void renderBar(GuiGraphics g, int x, int y, int value, int maximum, ResourceLocation fill) {
-        g.blit(BAR_FRAME, x, y, 0, 0f, 0f, BAR_W, BAR_H, BAR_W, BAR_H);
-        int h = value == 0 ? 0 : Math.max(1, (int) Math.round((double) BAR_H * value / maximum));
-        if (h > 0) {
-            h = Math.min(h, BAR_H);
-            g.blit(fill, x, y + BAR_H - h, 0, 0f, (float) (BAR_H - h), BAR_W, h, BAR_W, BAR_H);
-        }
+    private void metric(GuiGraphics g, String name, int y, int value, int capacity, int color) {
+        g.drawString(font, name, 11, y, color, false);
+        IndustrialUi.gauge(g, 37, y + 1, 78, 6, (float) value / capacity, color, 10);
+        String percent = (100L * value / capacity) + "%";
+        g.drawString(font, percent, 147 - font.width(percent), y, IndustrialUi.TEXT, false);
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, 9, 4, 0xFFCED5DD, false);
+        g.drawString(font, title, 15, 9, IndustrialUi.TEXT, false);
         String bottles = "× " + menu.getNitrogen() / NitrogenGeneratorBlockEntity.BOTTLE_COST;
-        g.drawString(font, bottles, 168 - font.width(bottles), 4, 0xFF67E4CF, false);
-        g.renderItem(new net.minecraft.world.item.ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get()),
-                150 - font.width(bottles), 0);
+        g.drawString(font, bottles, 191 - font.width(bottles), 9, IndustrialUi.MINT, false);
+        g.renderItem(bottle, 171 - font.width(bottles), 4);
+        metric(g, "FE", 32, menu.getEnergy(), NitrogenGeneratorBlockEntity.MAX_ENERGY, IndustrialUi.AMBER);
+        metric(g, "AIR", 48, menu.getAir(), NitrogenGeneratorBlockEntity.MAX_AIR, IndustrialUi.AIR);
+        metric(g, "N2", 64, menu.getNitrogen(), NitrogenGeneratorBlockEntity.MAX_NITROGEN, IndustrialUi.MINT);
+        g.drawCenteredString(font, Component.translatable("gui.offense_armer.filter"), 174, 31, IndustrialUi.DIM);
+        ItemStack filter = menu.getSlot(NitrogenGeneratorMenu.SLOT_SIEVE).getItem();
+        if (!filter.isEmpty()) {
+            g.drawCenteredString(font, Integer.toString(filter.getMaxDamage() - filter.getDamageValue()), 174, 64, IndustrialUi.MINT);
+        }
         var status = menu.status();
         int color = switch (status) {
-            case NO_POWER, MISSING_SIEVE, BLOCKED -> 0xFFFFBC71;
-            default -> 0xFF67E4CF;
+            case NO_POWER, MISSING_SIEVE, BLOCKED -> IndustrialUi.AMBER;
+            default -> IndustrialUi.MINT;
         };
         Component label = Component.translatable("gui.offense_armer.generator." + status.name().toLowerCase(Locale.ROOT));
-        g.drawString(font, label, (imageWidth - font.width(label)) / 2, 64, color, false);
-        g.drawString(font, "FE", 32, 38, 0xFFFFC875, false);
-        g.drawString(font, "N2", 133, 38, 0xFF92CFFF, false);
+        g.fill(13, 86, 18, 91, color);
+        g.drawString(font, label, 24, 85, color, false);
+        g.drawString(font, playerInventoryTitle, 20, 104, IndustrialUi.DIM, false);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
-        // 物品提示（兜底，防止某些情况下不显示）
-        if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
-            var stack = this.hoveredSlot.getItem();
-            g.renderTooltip(this.font, this.getTooltipFromContainerItem(stack),
-                    stack.getTooltipImage(), stack, mouseX, mouseY);
-            return;
-        }
-        // 竖条数值提示
-        if (isHovering(122, 0, 49, 16, mouseX, mouseY)) {
+    public void render(GuiGraphics g, int mx, int my, float partialTick) {
+        super.render(g, mx, my, partialTick);
+        if (hoveredSlot != null && hoveredSlot.hasItem()) {
+            renderTooltip(g, mx, my);
+        } else if (isHovering(143, 3, 52, 19, mx, my)) {
             g.renderTooltip(font, Component.translatable("tooltip.offense_armer.bottling",
-                    NitrogenGeneratorBlockEntity.BOTTLE_COST), mouseX, mouseY);
-        } else if (isHovering(49, 22, BAR_W, BAR_H, mouseX, mouseY)) {
-            g.renderTooltip(this.font, Component.translatable("tooltip.offense_armer.bar_energy",
-                    menu.getEnergy(), MAX_FE), mouseX, mouseY);
-        } else if (isHovering(69, 22, BAR_W, BAR_H, mouseX, mouseY)) {
-            g.renderTooltip(this.font, Component.translatable("tooltip.offense_armer.bar_air",
-                    menu.getAir(), MAX_AIR), mouseX, mouseY);
-        } else if (isHovering(113, 22, BAR_W, BAR_H, mouseX, mouseY)) {
-            g.renderTooltip(this.font, Component.translatable("tooltip.offense_armer.bar_nitrogen",
-                    menu.getNitrogen(), MAX_N2), mouseX, mouseY);
-        } else if (isHovering(89, 33, 18, 18, mouseX, mouseY)
-                && menu.slots.get(NitrogenGeneratorMenu.SLOT_SIEVE).getItem().isEmpty()) {
-            g.renderTooltip(this.font, Component.translatable("tooltip.offense_armer.slot_sieve"),
-                    mouseX, mouseY);
+                    NitrogenGeneratorBlockEntity.BOTTLE_COST), mx, my);
+        } else if (isHovering(9, 28, 138, 14, mx, my)) {
+            g.renderTooltip(font, Component.translatable("tooltip.offense_armer.bar_energy",
+                    menu.getEnergy(), NitrogenGeneratorBlockEntity.MAX_ENERGY), mx, my);
+        } else if (isHovering(9, 44, 138, 14, mx, my)) {
+            g.renderTooltip(font, Component.translatable("tooltip.offense_armer.bar_air",
+                    menu.getAir(), NitrogenGeneratorBlockEntity.MAX_AIR), mx, my);
+        } else if (isHovering(9, 60, 138, 14, mx, my)) {
+            g.renderTooltip(font, Component.translatable("tooltip.offense_armer.bar_nitrogen",
+                    menu.getNitrogen(), NitrogenGeneratorBlockEntity.MAX_NITROGEN), mx, my);
+        } else if (isHovering(154, 28, 40, 47, mx, my)) {
+            g.renderTooltip(font, Component.translatable("tooltip.offense_armer.slot_sieve"), mx, my);
         }
     }
 }

@@ -18,6 +18,7 @@ public class NitrogenAbility {
     /** 爆冲状态（客户端按键同步，不持久化）。 */
     private boolean bursting;
     private Vec3 lastFlightPosition;
+    private Vec3 lastTrailPosition;
     // 这些状态只属于当前连接，不进入能力存档。
     final AbilitySync sync = new AbilitySync();
     float originalSpeed;
@@ -51,7 +52,7 @@ public class NitrogenAbility {
             bursting = false;
             surplusMb = 0;
         }
-        lastFlightPosition = null;
+        lastFlightPosition = lastTrailPosition = null;
     }
 
     public float getNitrogen() {
@@ -71,15 +72,29 @@ public class NitrogenAbility {
         if (!this.active) {
             surplusMb = 0;
             bursting = false;
-            lastFlightPosition = null;
+            lastFlightPosition = lastTrailPosition = null;
         }
     }
 
     /** 服务器收到的位置才算移动。首次起飞和悬停不应拆掉脚下的方块。 */
-    boolean updateFlightPosition(Vec3 current) {
+    Vec3 updateFlightPosition(Vec3 current) {
         Vec3 previous = lastFlightPosition;
         lastFlightPosition = current;
-        return previous != null && current != null && previous.distanceToSqr(current) > 1.0E-6;
+        return displacement(previous, current);
+    }
+
+    Vec3 updateTrailPosition(Vec3 current) {
+        Vec3 previous = lastTrailPosition;
+        lastTrailPosition = current;
+        return displacement(previous, current);
+    }
+
+    // 过滤跨区传送和重连后的首个坐标样本。
+    private static Vec3 displacement(Vec3 previous, Vec3 current) {
+        if (previous == null || current == null || previous.distanceToSqr(current) > 256) {
+            return Vec3.ZERO;
+        }
+        return current.subtract(previous);
     }
 
     public boolean isBursting() {

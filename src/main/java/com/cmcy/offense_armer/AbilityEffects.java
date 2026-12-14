@@ -23,26 +23,38 @@ public final class AbilityEffects {
     private AbilityEffects() {
     }
 
-    /** Lv5 爆冲时的马赫环（环形贴图粒子，扩张淡出）。 */
-    public static void spawnMachRing(ServerPlayer player) {
-        if (player.tickCount % 2 != 0) {
+    /** 数量为零的原版粒子包会把速度向量原样传给工厂，这里用它传递环面法线。 */
+    public static void spawnMachRing(ServerPlayer player, Vec3 movement) {
+        if (player.isInvisible() || player.tickCount % 3 != 0 || movement.lengthSqr() < 0.02) {
             return;
         }
-        Vec3 pos = player.position();
+        Vec3 dir = movement.normalize();
+        Vec3 pos = player.getBoundingBox().getCenter().subtract(dir.scale(0.65));
         player.serverLevel().sendParticles(ModParticles.MACH_RING.get(),
-                pos.x, pos.y + 1.0, pos.z, 1, 0.0, 0.0, 0.0, 0.0);
+                pos.x, pos.y, pos.z, 0, dir.x, dir.y, dir.z, 1.0);
     }
 
-    /** Lv3 起，移动时留下氮气柔光尾迹。 */
-    public static void spawnTrail(ServerPlayer player) {
-        Vec3 vel = player.getDeltaMovement();
-        if (vel.lengthSqr() < 0.02) {
+    /** 根据服务器收到的实际位移确定气流方向，垂直飞行时改用身体朝向分开两道尾迹。 */
+    public static void spawnTrail(ServerPlayer player, Vec3 movement) {
+        if (player.tickCount % 2 != 0 || movement.lengthSqr() < 0.02 || player.isInvisible()) {
             return;
         }
-        Vec3 pos = player.position();
-        Vec3 back = vel.normalize().scale(-0.4);
-        player.serverLevel().sendParticles(ModParticles.NITRO_GLOW.get(),
-                pos.x + back.x, pos.y + 1.0 + back.y, pos.z + back.z, 3, 0.2, 0.3, 0.2, 0.0);
+        Vec3 dir = movement.normalize();
+        Vec3 pos = player.getBoundingBox().getCenter().subtract(dir.scale(0.44));
+        if (!player.getAbilities().flying) {
+            player.serverLevel().sendParticles(ModParticles.NITRO_GLOW.get(),
+                    pos.x, pos.y, pos.z, 1, 0.1, 0.16, 0.1, 0.01);
+            return;
+        }
+        Vec3 side = dir.horizontalDistanceSqr() < 0.001
+                ? Vec3.directionFromRotation(0, player.yBodyRot + 90)
+                : new Vec3(-dir.z, 0, dir.x).normalize();
+        for (int sign = -1; sign <= 1; sign += 2) {
+            Vec3 start = pos.add(side.scale(sign * 0.29));
+            Vec3 drift = side.scale(sign * 0.032).subtract(dir.scale(0.072));
+            player.serverLevel().sendParticles(ModParticles.NITRO_GLOW.get(),
+                    start.x, start.y, start.z, 0, drift.x, drift.y, drift.z, 1.0);
+        }
     }
 
     /** Lv5 低温领域：冻结附近的水、减速并冰冻生物。 */

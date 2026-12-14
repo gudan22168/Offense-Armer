@@ -1,7 +1,10 @@
 package com.cmcy.offense_armer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -12,35 +15,34 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/**
- * 身体外层的氮气装甲渲染：能力开启时渲染半透明白色发光壳（带呼吸流动效果）。
- * 残影已改为粒子气流尾迹（见 {@link AbilityEffects#spawnTrail}）。
- */
+// 逐肢体向外扩张，沿用玩家关节的姿势，避免整体缩放造成脚底和头部偏移。
 public class NitrogenShellLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-    private static final ResourceLocation SHELL_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/entity/nitrogen_shell.png");
+    private final HumanoidModel<AbstractClientPlayer> film;
+    private final RenderType renderType;
 
-    public NitrogenShellLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer) {
+    public NitrogenShellLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer,
+                              boolean slim) {
         super(renderer);
+        var mesh = PlayerModel.createMesh(new CubeDeformation(0.58f), slim);
+        film = new HumanoidModel<>(LayerDefinition.create(mesh, 64, 64).bakeRoot());
+        film.hat.visible = false;
+        var texture = ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID,
+                "textures/entity/nitrogen_film" + (slim ? "_slim" : "") + ".png");
+        renderType = RenderType.entityTranslucentEmissive(texture);
     }
 
     @Override
     public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, AbstractClientPlayer player,
                        float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
                        float netHeadYaw, float headPitch) {
-        if (!player.getData(ModAttachments.SHELL_ACTIVE.get())) {
+        if (player.isInvisible() || player.isSpectator() || !player.getData(ModAttachments.SHELL_ACTIVE.get())) {
             return;
         }
-        PlayerModel<AbstractClientPlayer> model = this.getParentModel();
-
-        // 氮气外壳（呼吸流动效果：透明度 + 缩放随正弦波动）
-        float flow = (Mth.sin(ageInTicks * 0.1f) + 1f) * 0.5f;
-        float shellScale = 1.06f + 0.01f * flow;
-        int shellAlpha = 0x4E + (int) (0x30 * flow);
-        poseStack.pushPose();
-        poseStack.scale(shellScale, shellScale, shellScale);
-        VertexConsumer shell = buffer.getBuffer(RenderType.entityTranslucentEmissive(SHELL_TEXTURE));
-        model.renderToBuffer(poseStack, shell, packedLight, OverlayTexture.NO_OVERLAY, (shellAlpha << 24) | 0x00FFFFFF);
-        poseStack.popPose();
+        getParentModel().copyPropertiesTo(film);
+        float hit = Mth.clamp((player.hurtTime - partialTick) / 10f, 0f, 1f);
+        int alpha = (int) (143 + 18 * Mth.sin(ageInTicks * 0.10f)
+                + (player.getAbilities().flying ? 22 : 0) + 70 * hit);
+        film.renderToBuffer(poseStack, buffer.getBuffer(renderType), LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, (alpha << 24) | 0x00FFFFFF);
     }
 }

@@ -51,11 +51,11 @@ public class LinkerHighlightRenderer {
 
         AABB box = new AABB(
                 pos.getX() - 0.02, pos.getY() - 0.02, pos.getZ() - 0.02,
-                pos.getX() + 2.02, pos.getY() + 2.02, pos.getZ() + 2.02);
+                pos.getX() + 2.02, pos.getY() + 1.02, pos.getZ() + 2.02);
 
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         LevelRenderer.renderLineBox(pose, buffers.getBuffer(RenderType.lines()), box,
-                0.36f, 0.92f, 0.86f, 1.0f);
+                1.0f, 0.69f, 0.20f, 1.0f);
         buffers.endBatch(RenderType.lines());
         pose.popPose();
     }

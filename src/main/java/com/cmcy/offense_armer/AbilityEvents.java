@@ -50,7 +50,7 @@ public class AbilityEvents {
                 player.displayClientMessage(Component.translatable("message.offense_armer.armor_blocked"), true);
             }
             if (ability.getLevel() >= 3) {
-                AbilityEffects.spawnTrail(player);
+                AbilityEffects.spawnTrail(player, ability.updateTrailPosition(player.position()));
             }
             if (ability.getLevel() >= 4) {
                 FlightController.handleFlight(player, ability);
@@ -163,6 +163,7 @@ public class AbilityEvents {
             var ability = player.getData(ModAttachments.NITROGEN_ABILITY.get());
             ability.setBursting(false);
             ability.updateFlightPosition(null);
+            ability.updateTrailPosition(null);
             FlightController.reconcile(player, ability);
             ModNetwork.syncToClient(player, ability);
         }

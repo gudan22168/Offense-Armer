@@ -74,5 +74,8 @@
   "tooltip.offense_armer.guide.generator": "Keep air above the main block. Use glass bottles to fill up.",
   "tooltip.offense_armer.guide.rod": "Use on a plant. Each lava source costs durability.",
   "tooltip.offense_armer.guide.sieve": "Place in a powered generator. Each cycle costs 1 durability.",
-  "tooltip.offense_armer.guide.linker": "Use on a plant, then sneak-use on a receiver."
+  "tooltip.offense_armer.guide.linker": "Use on a plant, then sneak-use on a receiver.",
+  "gui.offense_armer.filter": "Filter",
+  "gui.offense_armer.active": "ON",
+  "gui.offense_armer.idle": "OFF"
 }
