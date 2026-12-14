@@ -10,6 +10,7 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -132,11 +133,30 @@ public class GeothermalPlantBlock extends Block implements EntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.is(Items.LAVA_BUCKET)) {
+            BlockPos master = getMasterPos(pos, state);
+            if (!level.isClientSide() && level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity be) {
+                if (!be.canManage(player)) {
+                    player.displayClientMessage(Component.translatable("message.offense_armer.plant_denied"), true);
+                } else if (!be.addLavaBucket()) {
+                    player.displayClientMessage(Component.translatable("message.offense_armer.fuel_full"), true);
+                } else {
+                    if (!player.hasInfiniteMaterials()) {
+                        player.setItemInHand(hand, new ItemStack(Items.BUCKET));
+                    }
+                    player.displayClientMessage(Component.translatable("message.offense_armer.fueled",
+                            Config.geoEnergyPerLava), true);
+                }
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+        }
         if (stack.getItem() instanceof HeatRodItem) {
             BlockPos master = getMasterPos(pos, state);
             if (!level.isClientSide() && level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity be) {
                 if (be.canManage(player)) {
-                    be.tryInsertRod(stack);
+                    if (!be.tryInsertRod(player.hasInfiniteMaterials() ? stack.copy() : stack)) {
+                        player.displayClientMessage(Component.translatable("message.offense_armer.rod_present"), true);
+                    }
                 } else {
                     player.displayClientMessage(Component.translatable("message.offense_armer.plant_denied"), true);
                 }

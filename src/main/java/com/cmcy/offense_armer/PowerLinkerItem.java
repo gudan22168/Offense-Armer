@@ -75,9 +75,7 @@ public class PowerLinkerItem extends Item {
         if (state.getBlock() instanceof NitrogenGeneratorBlock
                 && state.hasProperty(NitrogenGeneratorBlock.PART)
                 && state.hasProperty(NitrogenGeneratorBlock.FACING)) {
-            return state.getValue(NitrogenGeneratorBlock.PART) == NitrogenGeneratorBlock.Part.RIGHT
-                    ? pos
-                    : pos.relative(state.getValue(NitrogenGeneratorBlock.FACING).getClockWise());
+            return NitrogenGeneratorBlock.master(pos, state);
         }
         return pos;
     }

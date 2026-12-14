@@ -20,11 +20,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,10 +38,11 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     private int lastScanFound = 0;
     /** 剩余燃料（tick）。每格熔岩注入 geoBurnTicks。 */
     private int lavaFuel = 0;
-    /** 扫描范围内的所有列偏移，按顺序循环扫描，保证深层也能覆盖到。 */
-    private final List<int[]> columnOffsets = new ArrayList<>();
-    private int offsetsRadius = -1;
-    private int scanCursor = 0;
+    private int generationRemainder;
+    private int pendingEnergy;
+    private int lastOutput;
+    private final LavaScanner scanner = new LavaScanner();
+    private final WirelessEnergy network = new WirelessEnergy();
     private final SimpleContainer inventory = new SimpleContainer(1);
     /** 已连接的用电设备坐标。 */
     private final List<BlockPos> links = new ArrayList<>();
@@ -89,7 +87,7 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     private final ContainerData data = new ContainerData() {
         @Override
         public int getCount() {
-            return 6;
+            return 7;
         }
 
         @Override
@@ -104,6 +102,7 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
                 }
                 case 4 -> lastScanFound;
                 case 5 -> lavaFuel;
+                case 6 -> lastOutput;
                 default -> 0;
             };
         }
@@ -157,7 +156,7 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     }
 
     public boolean addLink(BlockPos pos) {
-        if (links.contains(pos)) {
+        if (worldPosition.equals(pos) || links.contains(pos)) {
             return false;
         }
         links.add(pos.immutable());
@@ -168,6 +167,7 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     public boolean removeLink(BlockPos pos) {
         boolean removed = links.remove(pos);
         if (removed) {
+            network.forget(pos);
             setChanged();
         }
         return removed;
@@ -176,6 +176,7 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     public void clearLinks() {
         if (!links.isEmpty()) {
             links.clear();
+            network.clear();
             setChanged();
         }
     }
@@ -188,107 +189,78 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
         if (be.getBlockState().getValue(GeothermalPlantBlock.HAS_ROD) != hasRod) {
             GeothermalPlantBlock.setRodState(level, pos, hasRod);
         }
-        // 燃烧燃料发电：储能满时暂停，避免浪费燃料
-        if (be.lavaFuel > 0 && be.energy < MAX_ENERGY) {
-            int perTick = Math.max(1, Config.geoEnergyPerLava / Math.max(1, Config.geoBurnTicks));
-            be.lavaFuel--;
-            be.energy = Math.min(MAX_ENERGY, be.energy + perTick);
-            be.setChanged();
-        }
-        // 燃料不足时才去抽新的熔岩，避免把岩浆抽空
-        if (hasRod && Config.GEO_EXTRACT_LAVA.get() && level instanceof ServerLevel server
-                && Math.floorMod(level.getGameTime() + pos.hashCode(), 20) == 0) {
+        if (level instanceof ServerLevel server) {
+            be.generate();
             be.scanAndExtract(server, pos);
-        }
-        // 按连接列表定向供电
-        if (be.energy > 0 && !be.links.isEmpty()) {
-            int perLink = Math.max(1, Config.geoPushPerTick / be.links.size());
-            boolean dirty = false;
-            for (BlockPos target : be.links) {
-                if (be.energy <= 0) {
-                    break;
-                }
-                if (!level.hasChunkAt(target)) {
-                    continue;
-                }
-                int accepted = EnergyHelper.push(level, target, Math.min(be.energy, perLink));
-                if (accepted > 0) {
-                    be.energy -= accepted;
-                    dirty = true;
-                }
-            }
-            if (dirty) {
-                be.setChanged();
-            }
+            be.deliver(server);
         }
     }
 
-    /** 每轮从游标继续，仅扫描已加载区块。 */
+    /** 保存除法余数。储能槽装不下的一次产出留到下次入库，不重复燃烧。 */
+    void generate() {
+        if (energy >= MAX_ENERGY || (pendingEnergy == 0 && lavaFuel <= 0)) {
+            return;
+        }
+        if (pendingEnergy == 0) {
+            int total = generationRemainder + Config.geoEnergyPerLava;
+            pendingEnergy = total / Config.geoBurnTicks;
+            generationRemainder = total % Config.geoBurnTicks;
+            lavaFuel--;
+        }
+        int accepted = Math.min(MAX_ENERGY - energy, pendingEnergy);
+        pendingEnergy -= accepted;
+        energy += accepted;
+        setChanged();
+    }
+
+    void deliver(ServerLevel server) {
+        lastOutput = network.distribute(server, worldPosition, links, Math.min(energy, Config.geoPushPerTick));
+        if (lastOutput > 0) {
+            energy -= lastOutput;
+            setChanged();
+        }
+    }
+
+    private boolean needsFuel() {
+        return lavaFuel < Math.max(1, Config.geoFuelThreshold) && pendingEnergy == 0 && energy < MAX_ENERGY;
+    }
+
+    boolean addLavaBucket() {
+        if (!needsFuel()) {
+            return false;
+        }
+        lavaFuel += Config.geoBurnTicks;
+        setChanged();
+        return true;
+    }
+
+    boolean canExtractLava() {
+        return !isRemoved() && needsFuel() && inventory.getItem(0).getItem() instanceof HeatRodItem
+                && Config.GEO_EXTRACT_LAVA.get();
+    }
+
     void scanAndExtract(ServerLevel level, BlockPos pos) {
-        // 储能已满：停止抽取，避免白白消耗送热棒
-        if (this.energy >= MAX_ENERGY) {
-            this.lastScanFound = -1;
-            return;
+        if (energy >= MAX_ENERGY || pendingEnergy > 0) {
+            lastScanFound = -1;
+        } else if (!needsFuel()) {
+            lastScanFound = -2;
+        } else if (!Config.GEO_EXTRACT_LAVA.get()) {
+            lastScanFound = -3;
+        } else if (inventory.isEmpty()) {
+            lastScanFound = -4;
+        } else {
+            lastScanFound = scanner.scan(level, pos, this);
         }
-        // 燃料充足：暂不抽取
-        if (this.lavaFuel >= Config.geoFuelThreshold) {
-            this.lastScanFound = -2;
-            return;
-        }
-        int r = Config.geoRadius;
-        // 预计算圆形范围内的所有列，之后按游标顺序循环扫描（避免随机采样漏掉深处的岩浆）
-        if (columnOffsets.isEmpty() || offsetsRadius != r) {
-            columnOffsets.clear();
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    if (dx * dx + dz * dz <= r * r) {
-                        columnOffsets.add(new int[]{dx, dz});
-                    }
-                }
-            }
-            offsetsRadius = r;
-            scanCursor = 0;
-        }
-        int total = columnOffsets.size();
-        if (total == 0) {
-            this.lastScanFound = 0;
-            return;
-        }
-        int target = Config.geoLavaPerScan;
-        int mined = 0;
-        int scanned = 0;
-        int budget = Math.min(160, total);
-        while (mined < target && scanned < budget && !inventory.getItem(0).isEmpty()
-                && lavaFuel < Config.geoFuelThreshold) {
-            int[] o = columnOffsets.get(scanCursor);
-            scanCursor = (scanCursor + 1) % total;
-            scanned++;
-            BlockPos column = pos.offset(o[0], 0, o[1]);
-            if (!level.hasChunkAt(column) || !level.getWorldBorder().isWithinBounds(column)) {
-                continue;
-            }
-            for (int y = pos.getY() - 1; y >= level.getMinBuildHeight(); y--) {
-                BlockPos p = new BlockPos(column.getX(), y, column.getZ());
-                BlockState lava = level.getBlockState(p);
-                // 只抽源头岩浆（LEVEL == 0）；流动岩浆不算，避免一小片无限抽
-                if (lava.is(Blocks.LAVA) && lava.getValue(LiquidBlock.LEVEL) == 0) {
-                    if (!TerrainAccess.mayChange(FakePlayerFactory.getMinecraft(level), p, lava)
-                            || !level.setBlock(p, Blocks.AIR.defaultBlockState(), 3)) {
-                        break;
-                    }
-                    this.lavaFuel += Config.geoBurnTicks;
-                    mined++;
-                    this.lavaMined++;
-                    damageRod(level);
-                    this.setChanged();
-                    break;
-                }
-            }
-        }
-        this.lastScanFound = mined;
     }
 
-    /** 消耗送热棒耐久；耐久附魔按原版概率（每级 1/(等级+1) 概率不消耗）。 */
+    void creditLava(ServerLevel level) {
+        lavaFuel += Config.geoBurnTicks;
+        lavaMined++;
+        damageRod(level);
+        setChanged();
+    }
+
+    /** 消耗送热棒耐久；耐久附魔按原版概率（1/(等级+1) 概率消耗）。 */
     private void damageRod(Level level) {
         ItemStack rod = this.inventory.getItem(0);
         if (rod.isEmpty()) {
@@ -324,6 +296,8 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
         tag.putInt("Energy", energy);
         tag.putInt("LavaMined", lavaMined);
         tag.putInt("LavaFuel", lavaFuel);
+        tag.putInt("BurnRemainder", generationRemainder);
+        tag.putInt("PendingFE", pendingEnergy);
         tag.putLongArray("Links", links.stream().mapToLong(BlockPos::asLong).toArray());
         ContainerHelper.saveAllItems(tag, inventory.getItems(), provider);
     }
@@ -332,11 +306,12 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
-        if (tag.contains("Energy")) {
-            energy = tag.getInt("Energy");
-        }
-        lavaMined = tag.getInt("LavaMined");
-        lavaFuel = tag.getInt("LavaFuel");
+        energy = Math.clamp(tag.getInt("Energy"), 0, MAX_ENERGY);
+        lavaMined = Math.max(0, tag.getInt("LavaMined"));
+        lavaFuel = Math.clamp(tag.getInt("LavaFuel"), 0, Integer.MAX_VALUE - 24000);
+        generationRemainder = Math.clamp(tag.getInt("BurnRemainder"), 0, 23999);
+        pendingEnergy = Math.clamp(tag.getInt("PendingFE"), 0, 1024000);
+        network.clear();
         links.clear();
         for (long l : tag.getLongArray("Links")) {
             links.add(BlockPos.of(l));

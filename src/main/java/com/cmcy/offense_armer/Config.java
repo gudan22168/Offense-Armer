@@ -141,7 +141,7 @@ public class Config {
             .defineInRange("geoRadius", 32, 1, 64);
 
     public static final ModConfigSpec.IntValue GEO_LAVA_PER_SCAN = BUILDER
-            .comment("地热电站每次扫描最多抽取多少格熔岩（抽够就停）。")
+            .comment("地热电站每 20 tick 最多抽取多少格源熔岩。")
             .defineInRange("geoLavaPerScan", 4, 1, 64);
 
     public static final ModConfigSpec.IntValue GEO_ENERGY_PER_LAVA = BUILDER
@@ -153,7 +153,7 @@ public class Config {
             .defineInRange("geoBurnTicksPerLava", 400, 1, 24000);
 
     public static final ModConfigSpec.IntValue GEO_FUEL_THRESHOLD = BUILDER
-            .comment("燃料低于该 tick 数时才继续抽取熔岩，避免把岩浆抽空。")
+            .comment("燃料低于该 tick 数时继续补充，0 表示耗尽才补充。")
             .defineInRange("geoFuelThreshold", 600, 0, 24000);
 
     public static final ModConfigSpec.IntValue GEO_PUSH_PER_TICK = BUILDER

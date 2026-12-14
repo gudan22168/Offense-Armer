@@ -2,12 +2,17 @@ package com.cmcy.offense_armer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -95,12 +100,37 @@ public class NitrogenGeneratorBlock extends Block implements EntityBlock {
         return state.getValue(PART) == Part.RIGHT ? new NitrogenGeneratorBlockEntity(pos, state) : null;
     }
 
+    static BlockPos master(BlockPos pos, BlockState state) {
+        return state.getValue(PART) == Part.RIGHT ? pos : pos.relative(state.getValue(FACING).getClockWise());
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                               Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof PowerLinkerItem) {
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!stack.is(Items.GLASS_BOTTLE)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        BlockPos machine = master(pos, state);
+        if (!level.isClientSide() && !player.isSpectator() && level.mayInteract(player, machine)
+                && level.getBlockEntity(machine) instanceof NitrogenGeneratorBlockEntity generator) {
+            if (generator.fillBottle()) {
+                player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player,
+                        new ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get())));
+            } else {
+                player.displayClientMessage(Component.translatable("message.offense_armer.need_nitrogen",
+                        NitrogenGeneratorBlockEntity.BOTTLE_COST), true);
+            }
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide());
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide()) {
-            BlockPos bePos = state.getValue(PART) == Part.RIGHT
-                    ? pos
-                    : pos.relative(state.getValue(FACING).getClockWise());
+            BlockPos bePos = master(pos, state);
             if (level.getBlockEntity(bePos) instanceof NitrogenGeneratorBlockEntity generator) {
                 player.openMenu(generator);
             }

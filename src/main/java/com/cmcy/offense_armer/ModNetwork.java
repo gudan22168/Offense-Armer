@@ -25,7 +25,7 @@ public class ModNetwork {
     public static class Registrar {
         @SubscribeEvent
         public static void register(RegisterPayloadHandlersEvent event) {
-            PayloadRegistrar registrar = event.registrar("2");
+            PayloadRegistrar registrar = event.registrar("3");
             registrar.playToClient(ShellPayload.TYPE, ShellPayload.STREAM_CODEC, ShellPayload::handle);
             registrar.playToClient(SyncAbilityPayload.TYPE, SyncAbilityPayload.STREAM_CODEC, SyncAbilityPayload::handle);
             registrar.playToServer(ToggleAbilityPayload.TYPE, ToggleAbilityPayload.STREAM_CODEC, ToggleAbilityPayload::handle);
@@ -155,39 +155,38 @@ public class ModNetwork {
     public record PlantLink(BlockPos pos, int energy, int max) {
     }
 
-    /** 把电站的连接列表与实时电量发给客户端界面。 */
-    public static void syncPlantLinks(ServerPlayer player, GeothermalPlantBlockEntity be) {
-        List<PlantLink> list = new ArrayList<>();
-        for (BlockPos p : be.getLinks()) {
-            var storage = player.level().hasChunkAt(p) ? EnergyHelper.findAny(player.level(), p) : null;
-            list.add(new PlantLink(p,
-                    storage == null ? -1 : storage.getEnergyStored(),
-                    storage == null ? -1 : storage.getMaxEnergyStored()));
-        }
-        PacketDistributor.sendToPlayer(player, new PlantLinksPayload(be.getBlockPos(), list));
-    }
-
-    public record PlantLinksPayload(BlockPos plant, List<PlantLink> links) implements CustomPacketPayload {
+    public record PlantLinksPayload(int menuId, BlockPos plant, ClientPlantLinks page) implements CustomPacketPayload {
         public static final Type<PlantLinksPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "plant_links"));
         public static final StreamCodec<RegistryFriendlyByteBuf, PlantLinksPayload> STREAM_CODEC = StreamCodec.of(
                 (buf, payload) -> {
+                    buf.writeVarInt(payload.menuId());
                     buf.writeBlockPos(payload.plant());
-                    buf.writeVarInt(payload.links().size());
-                    for (PlantLink l : payload.links()) {
-                        buf.writeBlockPos(l.pos());
-                        buf.writeVarInt(Math.max(-1, l.energy()));
-                        buf.writeVarInt(Math.max(-1, l.max()));
+                    var page = payload.page();
+                    buf.writeVarInt(page.page());
+                    buf.writeVarInt(page.total());
+                    buf.writeVarInt(page.links().size());
+                    for (PlantLink link : page.links()) {
+                        buf.writeBlockPos(link.pos());
+                        buf.writeVarInt(link.energy());
+                        buf.writeVarInt(link.max());
                     }
                 },
                 buf -> {
+                    int id = buf.readVarInt();
                     BlockPos plant = buf.readBlockPos();
+                    int page = buf.readVarInt();
+                    int total = buf.readVarInt();
                     int n = buf.readVarInt();
+                    if (n < 0 || n > ClientPlantLinks.ROWS || total < n || page < 0
+                            || page > Math.max(0, total - 1) / ClientPlantLinks.ROWS) {
+                        throw new IllegalArgumentException("Invalid plant page");
+                    }
                     List<PlantLink> list = new ArrayList<>(n);
                     for (int i = 0; i < n; i++) {
                         list.add(new PlantLink(buf.readBlockPos(), buf.readVarInt(), buf.readVarInt()));
                     }
-                    return new PlantLinksPayload(plant, list);
+                    return new PlantLinksPayload(id, plant, new ClientPlantLinks(page, total, List.copyOf(list)));
                 }
         );
 
@@ -197,34 +196,33 @@ public class ModNetwork {
         }
 
         public static void handle(PlantLinksPayload payload, IPayloadContext context) {
-            context.enqueueWork(() -> ClientPlantLinks.set(payload.plant(), payload.links()));
+            context.enqueueWork(() -> {
+                if (context.player().containerMenu instanceof GeothermalPlantMenu menu
+                        && menu.containerId == payload.menuId() && menu.getPlantPos().equals(payload.plant())) {
+                    menu.acceptPage(payload.page());
+                }
+            });
         }
     }
 
-    // 客户端坐标只用于比对，禁止用它定位或加载一台任意电站。
-    private static void withOpenPlant(IPayloadContext context, BlockPos pos,
-                                      Consumer<GeothermalPlantBlockEntity> action) {
+    // 按服务端当前菜单定位设备，过期界面的操作不会作用到重建的机器。
+    private static void withOpenPlant(IPayloadContext context, int id, Consumer<GeothermalPlantMenu> action) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player
                     && player.containerMenu instanceof GeothermalPlantMenu menu
-                    && menu.getPlantPos().equals(pos) && menu.stillValid(player)) {
-                var plant = menu.getPlant();
-                action.accept(plant);
-                syncPlantLinks(player, plant);
+                    && menu.containerId == id && menu.stillValid(player)) {
+                action.accept(menu);
+                menu.refresh(player);
             }
         });
     }
 
-    public record RemoveLinkPayload(BlockPos plant, BlockPos device) implements CustomPacketPayload {
+    public record RemoveLinkPayload(int menuId, BlockPos device) implements CustomPacketPayload {
         public static final Type<RemoveLinkPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "remove_link"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, RemoveLinkPayload> STREAM_CODEC = StreamCodec.of(
-                (buf, payload) -> {
-                    buf.writeBlockPos(payload.plant());
-                    buf.writeBlockPos(payload.device());
-                },
-                buf -> new RemoveLinkPayload(buf.readBlockPos(), buf.readBlockPos())
-        );
+        public static final StreamCodec<RegistryFriendlyByteBuf, RemoveLinkPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RemoveLinkPayload::menuId, BlockPos.STREAM_CODEC, RemoveLinkPayload::device,
+                RemoveLinkPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -232,17 +230,20 @@ public class ModNetwork {
         }
 
         public static void handle(RemoveLinkPayload payload, IPayloadContext context) {
-            withOpenPlant(context, payload.plant(), plant -> plant.removeLink(payload.device()));
+            withOpenPlant(context, payload.menuId(), menu -> {
+                if (menu.page().links().stream().anyMatch(link -> link.pos().equals(payload.device()))) {
+                    menu.getPlant().removeLink(payload.device());
+                }
+            });
         }
     }
 
-    public record RequestLinksPayload(BlockPos plant) implements CustomPacketPayload {
+    public record RequestLinksPayload(int menuId, int page) implements CustomPacketPayload {
         public static final Type<RequestLinksPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "request_links"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, RequestLinksPayload> STREAM_CODEC = StreamCodec.of(
-                (buf, payload) -> buf.writeBlockPos(payload.plant()),
-                buf -> new RequestLinksPayload(buf.readBlockPos())
-        );
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestLinksPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RequestLinksPayload::menuId, ByteBufCodecs.VAR_INT, RequestLinksPayload::page,
+                RequestLinksPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -250,17 +251,15 @@ public class ModNetwork {
         }
 
         public static void handle(RequestLinksPayload payload, IPayloadContext context) {
-            withOpenPlant(context, payload.plant(), plant -> {});
+            withOpenPlant(context, payload.menuId(), menu -> menu.requestPage(payload.page()));
         }
     }
 
-    public record ClearLinksPayload(BlockPos plant) implements CustomPacketPayload {
+    public record ClearLinksPayload(int menuId) implements CustomPacketPayload {
         public static final Type<ClearLinksPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "clear_links"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, ClearLinksPayload> STREAM_CODEC = StreamCodec.of(
-                (buf, payload) -> buf.writeBlockPos(payload.plant()),
-                buf -> new ClearLinksPayload(buf.readBlockPos())
-        );
+        public static final StreamCodec<RegistryFriendlyByteBuf, ClearLinksPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ClearLinksPayload::menuId, ClearLinksPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -268,7 +267,7 @@ public class ModNetwork {
         }
 
         public static void handle(ClearLinksPayload payload, IPayloadContext context) {
-            withOpenPlant(context, payload.plant(), GeothermalPlantBlockEntity::clearLinks);
+            withOpenPlant(context, payload.menuId(), menu -> menu.getPlant().clearLinks());
         }
     }
 }

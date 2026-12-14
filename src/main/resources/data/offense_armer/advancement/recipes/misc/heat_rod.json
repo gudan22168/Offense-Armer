@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:lightning_rod"
+          }
+        ]
+      }
+    },
+    "known": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "offense_armer:heat_rod"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "item",
+      "known"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "offense_armer:heat_rod"
+    ]
+  }
+}

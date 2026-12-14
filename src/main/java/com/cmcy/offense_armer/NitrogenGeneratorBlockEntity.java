@@ -23,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * 制氮机方块实体：电量 / 压缩空气 / 氮气（默认满），分子筛槽，站在附近自动回氮。
+ * 制氮机方块实体：空气压缩、分子筛分离、液氮装瓶，站在附近自动回氮。
  */
 public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuProvider {
     public static final int MAX_ENERGY = 10000;
@@ -32,8 +32,21 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
     /** 每轮产氮消耗的能量。 */
     public static final int ENERGY_PER_CYCLE = 10;
 
+    static final int COMPRESSION_FE = 40;
+    static final int AIR_PER_COMPRESSION = 500;
+    static final int AIR_PER_CYCLE = 100;
+    static final int OUTPUT_PER_CYCLE = 50;
+    static final int UNITS_PER_POINT = 20;
+    static final int BOTTLE_COST = (int) (LiquidNitrogenBottle.FILL_AMOUNT * UNITS_PER_POINT);
+
+    enum Status {
+        MISSING_SIEVE, FULL, BLOCKED, NO_POWER, COMPRESSING, SEPARATING, RUNNING
+    }
+
+    private Status status = Status.MISSING_SIEVE;
+    private boolean compressorOn = true;
     private int energy = 0;
-    private int air = MAX_AIR;
+    private int air = 0;
     private int nitrogen = 0;
 
     private final SimpleContainer inventory = new SimpleContainer(1);
@@ -79,7 +92,7 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
     private final ContainerData data = new ContainerData() {
         @Override
         public int getCount() {
-            return 3;
+            return 4;
         }
 
         @Override
@@ -88,6 +101,7 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
                 case 0 -> energy;
                 case 1 -> air;
                 case 2 -> nitrogen;
+                case 3 -> status.ordinal();
                 default -> 0;
             };
         }
@@ -148,24 +162,13 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
         if (level.isClientSide()) {
             return;
         }
-        if (level.getGameTime() % 10 != 0) {
+        if (Math.floorMod(level.getGameTime() + pos.hashCode(), 10) != 0) {
             return;
         }
-        // 生产：有分子筛 + 氮气未满 + 电够，才产氮、扣耐久
-        ItemStack sieve = be.inventory.getItem(0);
-        if (sieve.getItem() instanceof CarbonSieveItem
-                && sieve.getDamageValue() < sieve.getMaxDamage()
-                && be.nitrogen < MAX_NITROGEN
-                && be.energy >= ENERGY_PER_CYCLE) {
-            be.energy -= ENERGY_PER_CYCLE;
-            be.nitrogen = Math.min(MAX_NITROGEN, be.nitrogen + 50);
-            sieve.setDamageValue(sieve.getDamageValue() + 1);
-            if (sieve.getDamageValue() >= sieve.getMaxDamage()) {
-                be.inventory.setItem(0, ItemStack.EMPTY);
-            }
-            be.setChanged();
+        be.process(level.isEmptyBlock(pos.above()));
+        if (be.nitrogen <= 0) {
+            return;
         }
-        // 站在机器附近（右侧一格 / 前方）自动回氮
         AABB area = new AABB(pos).inflate(2.0);
         List<ServerPlayer> players = level.getEntitiesOfClass(ServerPlayer.class, area);
         for (ServerPlayer player : players) {
@@ -177,13 +180,68 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
         }
     }
 
+    /** 每半秒结算一次。空气低于 20% 时启动压缩机，储气充足时只做分离。 */
+    void process(boolean intakeOpen) {
+        ItemStack sieve = inventory.getItem(0);
+        if (!(sieve.getItem() instanceof CarbonSieveItem) || sieve.getDamageValue() >= sieve.getMaxDamage()) {
+            status = Status.MISSING_SIEVE;
+            return;
+        }
+        if (MAX_NITROGEN - nitrogen < OUTPUT_PER_CYCLE) {
+            status = Status.FULL;
+            return;
+        }
+        if (air <= MAX_AIR / 5) {
+            compressorOn = true;
+        }
+        if (air + AIR_PER_COMPRESSION > MAX_AIR) {
+            compressorOn = false;
+        }
+        boolean compressed = compressorOn && intakeOpen && energy >= COMPRESSION_FE
+                && (air < AIR_PER_CYCLE || energy >= COMPRESSION_FE + ENERGY_PER_CYCLE);
+        if (compressed) {
+            energy -= COMPRESSION_FE;
+            air += AIR_PER_COMPRESSION;
+            if (air + AIR_PER_COMPRESSION > MAX_AIR) {
+                compressorOn = false;
+            }
+            setChanged();
+        }
+        if (air < AIR_PER_CYCLE) {
+            status = intakeOpen ? Status.NO_POWER : Status.BLOCKED;
+            return;
+        }
+        if (energy < ENERGY_PER_CYCLE) {
+            status = compressed ? Status.COMPRESSING : Status.NO_POWER;
+            return;
+        }
+        air -= AIR_PER_CYCLE;
+        energy -= ENERGY_PER_CYCLE;
+        nitrogen += OUTPUT_PER_CYCLE;
+        sieve.setDamageValue(sieve.getDamageValue() + 1);
+        if (sieve.getDamageValue() >= sieve.getMaxDamage()) {
+            inventory.setItem(0, ItemStack.EMPTY);
+        }
+        status = compressed ? Status.RUNNING : Status.SEPARATING;
+        setChanged();
+    }
+
+    boolean fillBottle() {
+        if (nitrogen < BOTTLE_COST) {
+            return false;
+        }
+        nitrogen -= BOTTLE_COST;
+        setChanged();
+        return true;
+    }
+
     boolean refill(NitrogenAbility ability) {
-        int units = ability.refillBudget(20, Math.min(100, nitrogen));
+        int units = ability.refillBudget(UNITS_PER_POINT, Math.min(5 * UNITS_PER_POINT, nitrogen));
         if (units <= 0) {
             return false;
         }
         nitrogen -= units;
-        ability.addNitrogen(units / 20f);
+        ability.addNitrogen((float) units / UNITS_PER_POINT);
         return true;
     }
 
@@ -192,6 +250,7 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
         super.saveAdditional(tag, provider);
         tag.putInt("Energy", energy);
         tag.putInt("Air", air);
+        tag.putBoolean("CompressorOn", compressorOn);
         tag.putInt("Nitrogen", nitrogen);
         ContainerHelper.saveAllItems(tag, inventory.getItems(), provider);
     }
@@ -199,15 +258,10 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
-        if (tag.contains("Energy")) {
-            energy = tag.getInt("Energy");
-        }
-        if (tag.contains("Air")) {
-            air = tag.getInt("Air");
-        }
-        if (tag.contains("Nitrogen")) {
-            nitrogen = tag.getInt("Nitrogen");
-        }
+        energy = Math.clamp(tag.getInt("Energy"), 0, MAX_ENERGY);
+        air = Math.clamp(tag.getInt("Air"), 0, MAX_AIR);
+        compressorOn = tag.contains("CompressorOn") ? tag.getBoolean("CompressorOn") : air <= MAX_AIR / 5;
+        nitrogen = Math.clamp(tag.getInt("Nitrogen"), 0, MAX_NITROGEN);
         ContainerHelper.loadAllItems(tag, inventory.getItems(), provider);
     }
 }

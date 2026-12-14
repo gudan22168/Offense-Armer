@@ -12,7 +12,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * 制氮机容器菜单：1 个碳分子筛槽 + 3 个数据（电量/空气/氮气）+ 玩家背包。
+ * 制氮机容器菜单：1 个碳分子筛槽 + 电量、空气、氮气和机器状态+ 玩家背包。
  */
 public class NitrogenGeneratorMenu extends AbstractContainerMenu {
     public static final int SLOT_SIEVE = 0;
@@ -30,7 +30,7 @@ public class NitrogenGeneratorMenu extends AbstractContainerMenu {
 
     // 客户端本地创建
     public NitrogenGeneratorMenu(int containerId, Inventory playerInventory) {
-        this(containerId, playerInventory, new SimpleContainer(1), new SimpleContainerData(3), null);
+        this(containerId, playerInventory, new SimpleContainer(1), new SimpleContainerData(4), null);
     }
 
     // 服务端创建
@@ -76,6 +76,10 @@ public class NitrogenGeneratorMenu extends AbstractContainerMenu {
 
     public int getNitrogen() {
         return data.get(DATA_NITROGEN);
+    }
+
+    NitrogenGeneratorBlockEntity.Status status() {
+        return NitrogenGeneratorBlockEntity.Status.values()[data.get(3)];
     }
 
     @Override

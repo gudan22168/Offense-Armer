@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "KKK",
+    "NNN"
+  ],
+  "key": {
+    "K": {
+      "item": "minecraft:charcoal"
+    },
+    "N": {
+      "item": "minecraft:iron_nugget"
+    }
+  },
+  "result": {
+    "id": "offense_armer:carbon_sieve",
+    "count": 1
+  }
+}

@@ -2,18 +2,12 @@ package com.cmcy.offense_armer;
 
 import java.util.List;
 
-import net.minecraft.core.BlockPos;
+/** 只同步当前菜单可见的一页。 */
+record ClientPlantLinks(int page, int total, List<ModNetwork.PlantLink> links) {
+    static final int ROWS = 4;
+    static final ClientPlantLinks EMPTY = new ClientPlantLinks(0, 0, List.of());
 
-/** 客户端保存的电站连接数据（只被客户端界面读取）。 */
-public final class ClientPlantLinks {
-    public static BlockPos plant = null;
-    public static List<ModNetwork.PlantLink> links = List.of();
-
-    private ClientPlantLinks() {
-    }
-
-    public static void set(BlockPos pos, List<ModNetwork.PlantLink> list) {
-        plant = pos;
-        links = list;
+    int lastPage() {
+        return Math.max(0, total - 1) / ROWS;
     }
 }

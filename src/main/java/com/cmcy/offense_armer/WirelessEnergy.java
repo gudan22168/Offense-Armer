@@ -1,48 +1,48 @@
 package com.cmcy.offense_armer;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-/**
- * 无线能量传输（不做电缆）：把能量推送给半径内所有可接收能量的方块。
- * 发电机会在自己的 tick 里调用 {@link #push}。
- */
-public final class WirelessEnergy {
-    private WirelessEnergy() {
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+
+/** 每台电站独立轮转。未接收的份额可以在同一刻交给其他设备。 */
+final class WirelessEnergy {
+    private static final int DEVICES_PER_TICK = 16;
+    private final Map<BlockPos, EnergyHelper.Receiver> cache = new HashMap<>();
+    private int cursor;
+
+    void forget(BlockPos target) {
+        cache.remove(target);
     }
 
-    /**
-     * 从 origin 向半径 radius 内的 IEnergyStorage 方块推送能量。
-     *
-     * @param self 发射方自身（跳过自己），可为 null
-     * @return 实际送出的能量
-     */
-    public static int push(Level level, BlockPos origin, int radius, int amount, BlockEntity self) {
-        if (amount <= 0 || level.isClientSide()) {
+    void clear() {
+        cache.clear();
+        cursor = 0;
+    }
+
+    int distribute(ServerLevel level, BlockPos source, List<BlockPos> links, int budget) {
+        int count = links.size();
+        if (budget <= 0 || count == 0) {
             return 0;
         }
-        int remaining = amount;
-        BlockPos min = origin.offset(-radius, -radius, -radius);
-        BlockPos max = origin.offset(radius, radius, radius);
-        for (BlockPos p : BlockPos.betweenClosed(min, max)) {
-            if (remaining <= 0) {
-                break;
-            }
-            if (self != null && p.equals(self.getBlockPos())) {
-                continue;
-            }
-            IEnergyStorage target = level.getCapability(Capabilities.EnergyStorage.BLOCK, p, null);
-            if (target == null || !target.canReceive()) {
-                continue;
-            }
-            int accepted = target.receiveEnergy(remaining, false);
-            if (accepted > 0) {
-                remaining -= accepted;
+        int start = cursor % count;
+        cursor = (start + 1) % count;
+        int batch = Math.min(count, DEVICES_PER_TICK);
+        int remaining = budget;
+        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+            for (int i = 0; i < batch && remaining > 0; i++) {
+                BlockPos target = links.get((start + i) % count);
+                if (source.distSqr(target) > Config.geoWirelessRadius * Config.geoWirelessRadius
+                        || !level.hasChunkAt(target)) {
+                    continue;
+                }
+                var receiver = cache.computeIfAbsent(target, pos -> new EnergyHelper.Receiver(level, pos));
+                int offer = pass == 0 ? Math.ceilDiv(remaining, batch - i) : remaining;
+                remaining -= receiver.accept(offer);
             }
         }
-        return amount - remaining;
+        return budget - remaining;
     }
 }

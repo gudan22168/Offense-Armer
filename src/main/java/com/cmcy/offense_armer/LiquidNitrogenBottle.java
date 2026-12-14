@@ -7,6 +7,8 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 
 /**
@@ -30,7 +32,7 @@ public class LiquidNitrogenBottle extends Item {
             }
             ability.addNitrogen(FILL_AMOUNT);
             if (!sp.getAbilities().instabuild) {
-                stack.shrink(1);
+                stack = ItemUtils.createFilledResult(stack, sp, new ItemStack(Items.GLASS_BOTTLE));
             }
             sp.displayClientMessage(Component.translatable("message.offense_armer.refilled"), true);
             ModNetwork.syncToClient(sp, ability);

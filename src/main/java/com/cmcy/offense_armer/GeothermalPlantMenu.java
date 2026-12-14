@@ -1,6 +1,10 @@
 package com.cmcy.offense_armer;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -16,10 +20,14 @@ public class GeothermalPlantMenu extends AbstractContainerMenu {
     private final GeothermalPlantBlockEntity plant;
     private final BlockPos plantPos;
     private final ContainerData data;
+    private final Player viewer;
+    private int requestedPage;
+    private long nextRefresh;
+    private ClientPlantLinks snapshot = ClientPlantLinks.EMPTY;
 
     // 客户端
     public GeothermalPlantMenu(int containerId, Inventory playerInventory, FriendlyByteBuf buf) {
-        this(containerId, playerInventory, buf.readBlockPos(), new SimpleContainerData(6), null);
+        this(containerId, playerInventory, buf.readBlockPos(), new SimpleContainerData(7), null);
     }
 
     // 服务端
@@ -30,6 +38,7 @@ public class GeothermalPlantMenu extends AbstractContainerMenu {
     private GeothermalPlantMenu(int containerId, Inventory playerInventory, BlockPos pos, ContainerData data,
                                 GeothermalPlantBlockEntity plant) {
         super(ModMenus.GEOTHERMAL_PLANT.get(), containerId);
+        this.viewer = playerInventory.player;
         this.plant = plant;
         this.plantPos = pos;
         this.data = data;
@@ -44,8 +53,8 @@ public class GeothermalPlantMenu extends AbstractContainerMenu {
         return data.get(0);
     }
 
-    public int getLinkCount() {
-        return data.get(1);
+    public int getOutput() {
+        return data.get(6);
     }
 
     public int getLavaMined() {
@@ -77,6 +86,54 @@ public class GeothermalPlantMenu extends AbstractContainerMenu {
         return player.distanceToSqr(plantPos.getX() + 0.5, plantPos.getY() + 0.5, plantPos.getZ() + 0.5) < 64.0
                 && plant.canManage(player) && player.level().hasChunkAt(plantPos)
                 && player.level().getBlockEntity(plantPos) == plant;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (viewer instanceof ServerPlayer player && player.containerMenu == this && stillValid(player)
+                && player.level().getGameTime() >= nextRefresh) {
+            refresh(player);
+        }
+    }
+
+    ClientPlantLinks page() {
+        return snapshot;
+    }
+
+    void acceptPage(ClientPlantLinks page) {
+        snapshot = page;
+    }
+
+    void requestPage(int index) {
+        requestedPage = index;
+    }
+
+    ClientPlantLinks readPage() {
+        List<BlockPos> devices = plant.getLinks();
+        int count = devices.size();
+        requestedPage = Math.clamp(requestedPage, 0, Math.max(0, count - 1) / ClientPlantLinks.ROWS);
+        int start = requestedPage * ClientPlantLinks.ROWS;
+        var rows = new ArrayList<ModNetwork.PlantLink>(ClientPlantLinks.ROWS);
+        var level = viewer.level();
+        for (int i = start; i < Math.min(count, start + ClientPlantLinks.ROWS); i++) {
+            BlockPos pos = devices.get(i);
+            var storage = level.hasChunkAt(pos)
+                    && plantPos.distSqr(pos) <= Config.geoWirelessRadius * Config.geoWirelessRadius
+                    ? EnergyHelper.findAny(level, pos) : null;
+            rows.add(new ModNetwork.PlantLink(pos, storage == null ? -1 : storage.getEnergyStored(),
+                    storage == null ? -1 : storage.getMaxEnergyStored()));
+        }
+        return new ClientPlantLinks(requestedPage, count, List.copyOf(rows));
+    }
+
+    void refresh(ServerPlayer player) {
+        nextRefresh = player.level().getGameTime() + 10;
+        ClientPlantLinks updated = readPage();
+        if (!updated.equals(snapshot)) {
+            snapshot = updated;
+            PacketDistributor.sendToPlayer(player, new ModNetwork.PlantLinksPayload(containerId, plantPos, updated));
+        }
     }
 
     GeothermalPlantBlockEntity getPlant() {

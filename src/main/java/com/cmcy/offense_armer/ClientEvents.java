@@ -1,6 +1,9 @@
 package com.cmcy.offense_armer;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -18,11 +21,31 @@ public class ClientEvents {
     private static LocalPlayer lastPlayer;
 
     @SubscribeEvent
+    public static void industryTips(ItemTooltipEvent event) {
+        var stack = event.getItemStack();
+        String tip;
+        if (stack.is(ModItems.GEOTHERMAL_PLANT.get())) {
+            tip = "plant";
+        } else if (stack.is(ModItems.NITROGEN_GENERATOR.get())) {
+            tip = "generator";
+        } else if (stack.is(ModItems.POWER_LINKER.get())) {
+            tip = "linker";
+        } else if (stack.is(ModItems.HEAT_ROD.get())) {
+            tip = "rod";
+        } else if (stack.is(ModItems.CARBON_SIEVE.get())) {
+            tip = "sieve";
+        } else {
+            return;
+        }
+        event.getToolTip().add(Component.translatable("tooltip.offense_armer.guide." + tip)
+                .withStyle(ChatFormatting.GRAY));
+    }
+
+    @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         lastPlayer = null;
         burstKeyDown = false;
         ClientAbilityState.reset();
-        ClientPlantLinks.set(null, java.util.List.of());
     }
 
     @SubscribeEvent
