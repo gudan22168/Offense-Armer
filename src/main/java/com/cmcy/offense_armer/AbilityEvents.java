@@ -29,67 +29,83 @@ public class AbilityEvents {
     private static void tickAbility(ServerPlayer player) {
         NitrogenAbility ability = player.getData(ModAttachments.NITROGEN_ABILITY.get());
         ability.tickFallGrace();
-        boolean changed = false;
-
-        if (ability.isActive()) {
-            ability.consumeNitrogen((float) Config.drainPerTick);
-            if (ability.getNitrogen() <= 0f) {
-                // 氮气耗尽：关闭能力、收回飞行、开落地免伤宽限
+        if (player.isSpectator() || !player.isAlive()) {
+            if (ability.isActive()) {
                 ability.setActive(false);
-                ability.setBursting(false);
-                ability.setFallGraceTicks(200);
-                player.fallDistance = 0f;
                 FlightController.cleanupFlight(player, ability);
-                player.displayClientMessage(Component.translatable("message.offense_armer.depleted"), true);
-                changed = true;
-            } else {
-                double regen = Config.regenForLevel(ability.getLevel());
-                if (regen > 0.0) {
-                    ability.addNitrogen((float) regen);
+                ModNetwork.syncToClient(player, ability);
+            }
+            return;
+        }
+        if (ability.getLevel() == 0) {
+            return;
+        }
+        boolean pulse = player.tickCount % 10 == 0;
+        ability.settleTick(player.getAbilities().flying);
+        if (ability.isActive()) {
+            if (deactivateIfEmpty(player, ability)) {
+                return;
+            }
+            if (stripArmor(player)) {
+                player.displayClientMessage(Component.translatable("message.offense_armer.armor_blocked"), true);
+            }
+            if (ability.getLevel() >= 3) {
+                AbilityEffects.spawnTrail(player);
+            }
+            if (ability.getLevel() >= 4) {
+                FlightController.handleFlight(player, ability);
+            }
+            if (pulse && ability.getLevel() >= 5) {
+                AbilityEffects.applyCryoField(player);
+                long surplus = ability.takeSurplusMb();
+                if (surplus > 0) {
+                    MekanismCompat.reverseCharge(player, surplus);
                 }
-                // Lv1 起：自动脱甲（非氮气装甲本身）
-                if (stripArmor(player)) {
-                    player.displayClientMessage(Component.translatable("message.offense_armer.armor_blocked"), true);
-                }
-                if (ability.getLevel() >= 3) {
-                    AbilityEffects.spawnTrail(player);
-                }
-                if (ability.getLevel() >= 4) {
-                    FlightController.handleFlight(player, ability);
-                }
-                if (ability.getLevel() >= 5 && player.tickCount % 10 == 0) {
-                    AbilityEffects.applyCryoField(player);
-                }
-                if (ability.getLevel() >= 5 && ability.getNitrogen() >= ability.getMaxNitrogen()
-                        && player.tickCount % 10 == 0) {
-                    MekanismCompat.reverseCharge(player);
-                }
-                changed = true;
             }
         } else {
-            FlightController.cleanupFlight(player, ability);
             if (ability.getFallGraceTicks() > 0) {
                 player.fallDistance = 0f;
             }
-            // Lv3+ 暗中回氮
-            double regen = Config.regenForLevel(ability.getLevel());
-            if (regen > 0.0 && ability.getNitrogen() < ability.getMaxNitrogen()) {
-                ability.addNitrogen((float) regen);
-                changed = true;
-            }
-            // Mekanism 兼容取氮
-            if (ability.getNitrogen() < ability.getMaxNitrogen() && player.tickCount % 10 == 0) {
-                long drained = MekanismCompat.drainNitrogen(player);
+            if (pulse && Config.MEKANISM_AUTO_DRAIN.get() && ability.getNitrogen() < ability.getMaxNitrogen()) {
+                int budget = ability.refillBudget(MekanismCompat.MB_PER_NITROGEN, Config.mekanismDrainMb);
+                long drained = MekanismCompat.drainNitrogen(player, budget);
                 if (drained > 0) {
-                    ability.addNitrogen(drained / MekanismCompat.MB_PER_NITROGEN);
-                    changed = true;
+                    ability.addNitrogen((float) drained / MekanismCompat.MB_PER_NITROGEN);
                 }
             }
         }
+        ModNetwork.syncChanges(player, ability);
+    }
 
-        if (changed) {
-            ModNetwork.syncToClient(player, ability);
+    static boolean deactivateIfEmpty(ServerPlayer player, NitrogenAbility ability) {
+        if (!ability.isActive() || ability.getNitrogen() > 0) {
+            return false;
         }
+        ability.setActive(false);
+        ability.setFallGraceTicks(200);
+        player.fallDistance = 0f;
+        FlightController.cleanupFlight(player, ability);
+        player.displayClientMessage(Component.translatable("message.offense_armer.depleted"), true);
+        ModNetwork.syncToClient(player, ability);
+        return true;
+    }
+
+    static boolean toggle(ServerPlayer player, NitrogenAbility ability) {
+        if (!ability.isActive()) {
+            if (player.isSpectator() || !player.isAlive() || ability.getLevel() < 1) {
+                player.displayClientMessage(Component.translatable("message.offense_armer.not_developed"), true);
+                return false;
+            }
+            float threshold = (float) (ability.getMaxNitrogen() * Config.reenableThreshold);
+            if (ability.getNitrogen() <= 0 || ability.getNitrogen() < threshold) {
+                player.displayClientMessage(Component.translatable("message.offense_armer.overloaded"), true);
+                return false;
+            }
+        }
+        ability.setActive(!ability.isActive());
+        FlightController.reconcile(player, ability);
+        ModNetwork.syncToClient(player, ability);
+        return true;
     }
 
     /** 能力开启时脱下所有护甲。 */
@@ -126,9 +142,29 @@ public class AbilityEvents {
         syncIfPlayer(event.getEntity());
     }
 
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var ability = player.getData(ModAttachments.NITROGEN_ABILITY.get());
+            ability.setBursting(false);
+            FlightController.cleanupFlight(player, ability);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer viewer && event.getTarget() instanceof ServerPlayer target) {
+            ModNetwork.syncShell(viewer, target);
+        }
+    }
+
     private static void syncIfPlayer(net.minecraft.world.entity.Entity entity) {
         if (entity instanceof ServerPlayer player) {
-            ModNetwork.syncToClient(player, player.getData(ModAttachments.NITROGEN_ABILITY.get()));
+            var ability = player.getData(ModAttachments.NITROGEN_ABILITY.get());
+            ability.setBursting(false);
+            ability.updateFlightPosition(null);
+            FlightController.reconcile(player, ability);
+            ModNetwork.syncToClient(player, ability);
         }
     }
 }

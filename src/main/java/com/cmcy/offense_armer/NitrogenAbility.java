@@ -18,6 +18,11 @@ public class NitrogenAbility {
     /** 爆冲状态（客户端按键同步，不持久化）。 */
     private boolean bursting;
     private Vec3 lastFlightPosition;
+    // 这些状态只属于当前连接，不进入能力存档。
+    final AbilitySync sync = new AbilitySync();
+    float originalSpeed;
+    float appliedSpeed = Float.NaN;
+    private double surplusMb;
     /** 耗尽后的落地免伤宽限期（tick 数，不持久化）。 */
     private int fallGraceTicks;
 
@@ -28,9 +33,9 @@ public class NitrogenAbility {
     }
 
     public NitrogenAbility(int level, float nitrogen, boolean active) {
-        this.level = level;
-        this.nitrogen = nitrogen;
-        this.active = active;
+        setLevel(level);
+        setNitrogen(nitrogen);
+        setActive(active);
     }
 
     public int getLevel() {
@@ -39,6 +44,13 @@ public class NitrogenAbility {
 
     public void setLevel(int level) {
         this.level = Math.max(0, Math.min(MAX_LEVEL, level));
+        if (this.level == 0) {
+            setActive(false);
+        }
+        if (this.level < 5) {
+            bursting = false;
+            surplusMb = 0;
+        }
         lastFlightPosition = null;
     }
 
@@ -47,7 +59,7 @@ public class NitrogenAbility {
     }
 
     public void setNitrogen(float nitrogen) {
-        this.nitrogen = Math.max(0f, Math.min(getMaxNitrogen(), nitrogen));
+        this.nitrogen = Float.isFinite(nitrogen) ? Math.max(0f, Math.min(getMaxNitrogen(), nitrogen)) : 0f;
     }
 
     public boolean isActive() {
@@ -55,8 +67,9 @@ public class NitrogenAbility {
     }
 
     public void setActive(boolean active) {
-        this.active = active;
-        if (!active) {
+        this.active = active && level > 0 && nitrogen > 0;
+        if (!this.active) {
+            surplusMb = 0;
             bursting = false;
             lastFlightPosition = null;
         }
@@ -74,7 +87,7 @@ public class NitrogenAbility {
     }
 
     public void setBursting(boolean bursting) {
-        this.bursting = bursting;
+        this.bursting = bursting && active && level >= 5;
     }
 
     public int getFallGraceTicks() {
@@ -101,6 +114,52 @@ public class NitrogenAbility {
 
     public void consumeNitrogen(float amount) {
         setNitrogen(this.nitrogen - amount);
+    }
+
+    /** 每个游戏刻只结算一次。基础消耗已耗尽时不允许自动回复将装甲重启。 */
+    void settleTick(boolean flying) {
+        double delta = Config.regenForLevel(level);
+        if (active) {
+            if (nitrogen <= Config.drainPerTick) {
+                setNitrogen(0);
+                return;
+            }
+            delta -= Config.drainPerTick;
+            if (level >= 4 && flying) {
+                delta -= Config.flightExtraDrain;
+                if (bursting) {
+                    delta -= Config.burstExtraDrain;
+                }
+            }
+        }
+        double next = nitrogen + delta;
+        if (active && level == MAX_LEVEL && next > getMaxNitrogen() && MekanismCompat.isLoaded()) {
+            surplusMb = Math.min(Config.mekanismChargeMb + 1.0,
+                    surplusMb + (next - getMaxNitrogen()) * MekanismCompat.MB_PER_NITROGEN);
+        } else if (next < getMaxNitrogen()) {
+            surplusMb = 0;
+        }
+        setNitrogen((float) next);
+    }
+
+    long takeSurplusMb() {
+        int whole = (int) Math.floor(surplusMb + 1.0e-7);
+        surplusMb = Math.max(0, surplusMb - whole);
+        return Math.min(Config.mekanismChargeMb, whole);
+    }
+
+    /** 按最小可转移单位结算，最后不足一单位的缺口也要付费。 */
+    int refillBudget(int unitsPerPoint, int limit) {
+        if (level == 0 || nitrogen >= getMaxNitrogen()) {
+            return 0;
+        }
+        double missing = ((double) getMaxNitrogen() - nitrogen) * unitsPerPoint;
+        // 浮点存档可能在整单位附近多出一个舍入误差。
+        int units = (int) Math.round(missing);
+        if ((float) (nitrogen + (double) units / unitsPerPoint) < getMaxNitrogen()) {
+            units++;
+        }
+        return Math.min(limit, Math.max(1, units));
     }
 
     public static final Codec<NitrogenAbility> CODEC = RecordCodecBuilder.create(instance -> instance.group(

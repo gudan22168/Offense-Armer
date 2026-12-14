@@ -5,9 +5,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -54,7 +53,7 @@ public final class AbilityEffects {
 
         if (Config.CRYO_FREEZE_WATER.get() && player.mayBuild() && !player.isSpectator()) {
             for (BlockPos cursor : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
-                if (!level.hasChunkAt(cursor)) {
+                if (center.distSqr(cursor) > r * r || !level.hasChunkAt(cursor)) {
                     continue;
                 }
                 BlockState state = level.getBlockState(cursor);
@@ -76,18 +75,12 @@ public final class AbilityEffects {
 
         AABB area = player.getBoundingBox().inflate(r);
         List<LivingEntity> mobs = level.getEntitiesOfClass(LivingEntity.class, area,
-                e -> e != player && !(e instanceof Player));
+                e -> !(e instanceof Player) && e.isAlive() && player.distanceToSqr(e) <= r * r
+                        && (!Config.cryoHostileOnly || e instanceof Enemy));
         for (LivingEntity mob : mobs) {
-            if (Config.cryoHostileOnly && !(mob instanceof Monster)) {
-                continue;
-            }
-            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, true), player);
-            mob.hurt(player.damageSources().playerAttack(player), (float) Config.cryoDamage);
+            // 短时间重复施加同一效果，多人领域重叠时只刷新时长。
+            mob.addEffect(new MobEffectInstance(FreezingEffect.FREEZING, 11, 0, false, true), player);
         }
-
-        Vec3 pos = player.position();
-        player.serverLevel().sendParticles(ModParticles.NITRO_GLOW.get(),
-                pos.x, pos.y + 1.0, pos.z, 6, r * 0.5, 2.0, r * 0.5, 0.0);
     }
 
     /** 脱甲时喷出氮气粒子。 */

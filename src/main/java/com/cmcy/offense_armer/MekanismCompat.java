@@ -27,7 +27,7 @@ import net.neoforged.neoforge.capabilities.ItemCapability;
  */
 public class MekanismCompat {
     /** 1.0 氮气点数 = 10 mB 气体（100 点满 = 1000 mB = 1 桶）。 */
-    public static final float MB_PER_NITROGEN = 10f;
+    public static final int MB_PER_NITROGEN = 10;
 
     private static Holder<Chemical> nitrogen;
     private static String resolvedId = "";
@@ -42,92 +42,65 @@ public class MekanismCompat {
     private static Holder<Chemical> getNitrogen() {
         String id = Config.mekanismGasId;
         if (!id.equals(resolvedId)) {
-            Chemical chemical = MekanismAPI.CHEMICAL_REGISTRY.getOptional(ResourceLocation.parse(id)).orElse(null);
+            ResourceLocation key = ResourceLocation.tryParse(id);
+            Chemical chemical = key == null ? null : MekanismAPI.CHEMICAL_REGISTRY.getOptional(key).orElse(null);
             nitrogen = chemical == null ? null : MekanismAPI.CHEMICAL_REGISTRY.wrapAsHolder(chemical);
             resolvedId = id;
         }
         return nitrogen;
     }
 
-    /** Lv5 反向充能：把氮气溢出充入附近 Mekanism 储罐/设备与背包气体容器。 */
-    public static void reverseCharge(ServerPlayer player) {
-        if (!isLoaded()) {
-            return;
-        }
-        Holder<Chemical> gas = getNitrogen();
-        if (gas == null) {
-            return;
-        }
-        long amount = Config.mekanismChargeMb;
-
-        BlockCapability<IChemicalHandler, Direction> blockCap = Capabilities.CHEMICAL.block();
-        int r = Config.cryoRadius;
-        BlockPos center = player.blockPosition();
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
-            IChemicalHandler handler = player.level().getCapability(blockCap, pos, null);
-            if (handler != null) {
-                handler.insertChemical(new ChemicalStack(gas, amount), Action.EXECUTE);
-            }
-        }
-
-        ItemCapability<IChemicalHandler, Void> itemCap = Capabilities.CHEMICAL.item();
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.isEmpty()) {
-                continue;
-            }
-            IChemicalHandler handler = stack.getCapability(itemCap);
-            if (handler != null) {
-                handler.insertChemical(new ChemicalStack(gas, amount), Action.EXECUTE);
-            }
-        }
+    static void reverseCharge(ServerPlayer player, long surplus) {
+        transfer(player, surplus, true);
     }
 
-    /** 从附近 Mekanism 储罐/容器抽取气体，返回抽到的 mB 数（用于兼容模组氮气获取）。 */
-    public static long drainNitrogen(ServerPlayer player) {
-        if (!isLoaded()) {
+    static long drainNitrogen(ServerPlayer player, int budget) {
+        return transfer(player, budget, false);
+    }
+
+    /** 所有设备共享同一份预算，优先使用玩家自己携带的容器。 */
+    private static long transfer(ServerPlayer player, long budget, boolean charge) {
+        if (budget <= 0 || !isLoaded()) {
             return 0;
         }
         Holder<Chemical> gas = getNitrogen();
         if (gas == null) {
             return 0;
         }
-        long amount = Config.mekanismDrainMb;
-        long drained = 0;
+        long remaining = budget;
+        ItemCapability<IChemicalHandler, Void> itemCap = Capabilities.CHEMICAL.item();
+        for (ItemStack stack : player.getInventory().items) {
+            if (!stack.isEmpty()) {
+                remaining -= move(stack.getCapability(itemCap), gas, remaining, charge);
+                if (remaining == 0) {
+                    return budget;
+                }
+            }
+        }
 
         BlockCapability<IChemicalHandler, Direction> blockCap = Capabilities.CHEMICAL.block();
         int r = Config.cryoRadius;
         BlockPos center = player.blockPosition();
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
-            IChemicalHandler handler = player.level().getCapability(blockCap, pos, null);
-            if (handler == null) {
+            if (!player.level().hasChunkAt(pos) || !player.level().mayInteract(player, pos)) {
                 continue;
             }
-            ChemicalStack extracted = handler.extractChemical(new ChemicalStack(gas, amount), Action.EXECUTE);
-            if (extracted != null && !extracted.isEmpty()) {
-                drained += extracted.getAmount();
-            }
-            if (drained >= amount) {
-                return drained;
+            remaining -= move(player.level().getCapability(blockCap, pos, null), gas, remaining, charge);
+            if (remaining == 0) {
+                break;
             }
         }
+        return budget - remaining;
+    }
 
-        ItemCapability<IChemicalHandler, Void> itemCap = Capabilities.CHEMICAL.item();
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.isEmpty()) {
-                continue;
-            }
-            IChemicalHandler handler = stack.getCapability(itemCap);
-            if (handler == null) {
-                continue;
-            }
-            ChemicalStack extracted = handler.extractChemical(new ChemicalStack(gas, amount), Action.EXECUTE);
-            if (extracted != null && !extracted.isEmpty()) {
-                drained += extracted.getAmount();
-            }
-            if (drained >= amount) {
-                return drained;
-            }
+    private static long move(IChemicalHandler handler, Holder<Chemical> gas, long amount, boolean charge) {
+        if (handler == null) {
+            return 0;
         }
-        return drained;
+        var request = new ChemicalStack(gas, amount);
+        if (charge) {
+            return amount - handler.insertChemical(request, Action.EXECUTE).getAmount();
+        }
+        return handler.extractChemical(request, Action.EXECUTE).getAmount();
     }
 }

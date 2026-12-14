@@ -12,6 +12,13 @@ public class ClientAbilityState {
     /** HUD 平滑过渡用的显示值。 */
     public static float displayNitrogen = 0f;
 
+    static void reset() {
+        active = false;
+        level = 0;
+        nitrogen = displayNitrogen = 0;
+        maxNitrogen = 100;
+    }
+
     private ClientAbilityState() {
     }
 }

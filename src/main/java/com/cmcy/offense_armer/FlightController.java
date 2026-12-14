@@ -3,52 +3,68 @@ package com.cmcy.offense_armer;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 /**
  * 飞行控制：Lv4+ 飞行权限、Lv5 爆冲（破块/下钻/马赫环）、关闭时收回飞行。
  */
-@SuppressWarnings("deprecation")
 public final class FlightController {
     private FlightController() {
     }
 
-    /** Lv4+ 飞行；Lv5 爆冲（按住爆冲键超高速 + 冲毁方块 + 马赫环）。 */
-    public static void handleFlight(ServerPlayer player, NitrogenAbility ability) {
-        if (!player.getAbilities().mayfly) {
-            player.getAbilities().mayfly = true;
-            player.onUpdateAbilities();
-        }
-        boolean flying = player.getAbilities().flying;
-        boolean moved = ability.updateFlightPosition(flying ? player.position() : null);
-        if (!flying) {
+    private static final AttributeModifier FLIGHT = new AttributeModifier(
+            ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "nitrogen_flight"),
+            1.0, AttributeModifier.Operation.ADD_VALUE);
+
+    /** 只维护自己的临时属性，不改写创造模式或其他模组的飞行授权。 */
+    static void reconcile(ServerPlayer player, NitrogenAbility ability) {
+        if (!ability.isActive() || ability.getLevel() < 4 || player.isSpectator()) {
+            cleanupFlight(player, ability);
             return;
         }
-        ability.consumeNitrogen((float) Config.flightExtraDrain);
-        if (ability.getLevel() >= 5 && ability.isBursting()) {
-            ability.consumeNitrogen((float) Config.burstExtraDrain);
-            float burstSpeed = (float) Config.burstFlightSpeed;
-            if (player.getAbilities().getFlyingSpeed() != burstSpeed) {
-                player.getAbilities().setFlyingSpeed(burstSpeed);
+        var flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (flight != null && !flight.hasModifier(FLIGHT.id())) {
+            flight.addTransientModifier(FLIGHT);
+        }
+        if (!player.getAbilities().flying) {
+            ability.updateFlightPosition(null);
+            restoreSpeed(player, ability);
+        } else {
+            float speed = (float) (ability.isBursting() ? Config.burstFlightSpeed : Config.baseFlightSpeed);
+            var abilities = player.getAbilities();
+            if (abilities.getFlyingSpeed() != ability.appliedSpeed) {
+                ability.originalSpeed = abilities.getFlyingSpeed();
+            }
+            ability.appliedSpeed = speed;
+            if (abilities.getFlyingSpeed() != speed) {
+                abilities.setFlyingSpeed(speed);
                 player.onUpdateAbilities();
             }
+        }
+    }
+
+    public static void handleFlight(ServerPlayer player, NitrogenAbility ability) {
+        reconcile(player, ability);
+        if (!ability.isActive() || ability.getLevel() < 4 || player.isSpectator()
+                || !player.getAbilities().flying) {
+            return;
+        }
+        boolean moved = ability.updateFlightPosition(player.position());
+        if (ability.isBursting()) {
             if (player.isShiftKeyDown()) {
                 digDownward(player);
             } else if (moved) {
                 breakBlocksInPath(player);
             }
             AbilityEffects.spawnMachRing(player);
-        } else {
-            float baseSpeed = (float) Config.baseFlightSpeed;
-            if (player.getAbilities().getFlyingSpeed() != baseSpeed) {
-                player.getAbilities().setFlyingSpeed(baseSpeed);
-                player.onUpdateAbilities();
-            }
         }
     }
 
@@ -68,17 +84,23 @@ public final class FlightController {
         }
     }
 
-    /** 能力关闭或降级时收回飞行权限（非创造/旁观）。 */
-    public static void cleanupFlight(ServerPlayer player, NitrogenAbility ability) {
-        if (ability.getLevel() < 4 || player.isCreative() || player.isSpectator()) {
-            return;
-        }
-        if (player.getAbilities().mayfly) {
-            player.getAbilities().mayfly = false;
-            player.getAbilities().flying = false;
-            player.getAbilities().setFlyingSpeed(0.05f);
+    private static void restoreSpeed(ServerPlayer player, NitrogenAbility ability) {
+        var abilities = player.getAbilities();
+        if (abilities.getFlyingSpeed() == ability.appliedSpeed && ability.originalSpeed != ability.appliedSpeed) {
+            abilities.setFlyingSpeed(ability.originalSpeed);
             player.onUpdateAbilities();
         }
+        ability.appliedSpeed = Float.NaN;
+    }
+
+    public static void cleanupFlight(ServerPlayer player, NitrogenAbility ability) {
+        ability.updateFlightPosition(null);
+        var flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (flight != null && flight.removeModifier(FLIGHT.id()) && !player.mayFly() && player.getAbilities().flying) {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+        }
+        restoreSpeed(player, ability);
     }
 
     /** Lv5 爆冲：冲毁沿途方块。 */

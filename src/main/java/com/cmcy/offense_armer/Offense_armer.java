@@ -26,6 +26,7 @@ public class Offense_armer {
         ModBlocks.BLOCK_ENTITIES.register(modEventBus);
         ModMenus.MENUS.register(modEventBus);
         ModParticles.PARTICLE_TYPES.register(modEventBus);
+        FreezingEffect.EFFECTS.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("cloth_config")) {

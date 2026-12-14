@@ -18,7 +18,17 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 public class CombatHandler {
     @SubscribeEvent
     public static void onDamage(LivingIncomingDamageEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
+        // 只调整本效果引起的原版冻伤。细雪和其他伤害仍按原版规则结算。
+        LivingEntity target = event.getEntity();
+        if (event.getSource().is(DamageTypes.FREEZE) && target.isFullyFrozen() && !target.isInPowderSnow
+                && target.hasEffect(FreezingEffect.FREEZING)) {
+            if (Config.cryoDamage <= 0) {
+                event.setCanceled(true);
+                return;
+            }
+            event.setAmount(event.getAmount() * (float) Config.cryoDamage);
+        }
+        if (!(target instanceof ServerPlayer player)) {
             return;
         }
         NitrogenAbility ability = player.getData(ModAttachments.NITROGEN_ABILITY.get());
@@ -44,6 +54,7 @@ public class CombatHandler {
         float nitrogenCost = event.getOriginalAmount() * (float) Config.damageNitrogenCost;
         if (nitrogenCost > 0f) {
             ability.consumeNitrogen(nitrogenCost);
+            AbilityEvents.deactivateIfEmpty(player, ability);
         }
         // Lv5 绝对装甲·反射
         if (ability.getLevel() >= 5

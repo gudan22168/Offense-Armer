@@ -170,15 +170,21 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
         List<ServerPlayer> players = level.getEntitiesOfClass(ServerPlayer.class, area);
         for (ServerPlayer player : players) {
             NitrogenAbility ability = player.getData(ModAttachments.NITROGEN_ABILITY.get());
-            float missing = ability.getMaxNitrogen() - ability.getNitrogen();
-            float add = Math.min(5.0f, missing);
-            if (add > 0 && be.nitrogen >= (int) (add * 20)) {
-                ability.addNitrogen(add);
-                be.nitrogen -= (int) (add * 20);
+            if (!player.isSpectator() && player.isAlive() && be.refill(ability)) {
                 be.setChanged();
-                ModNetwork.syncToClient(player, ability);
+                ModNetwork.syncChanges(player, ability);
             }
         }
+    }
+
+    boolean refill(NitrogenAbility ability) {
+        int units = ability.refillBudget(20, Math.min(100, nitrogen));
+        if (units <= 0) {
+            return false;
+        }
+        nitrogen -= units;
+        ability.addNitrogen(units / 20f);
+        return true;
     }
 
     @Override

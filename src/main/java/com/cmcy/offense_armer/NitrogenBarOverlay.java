@@ -29,7 +29,7 @@ public class NitrogenBarOverlay {
     private static final float LOW_THRESHOLD = 0.2f;
 
     public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
-        if (!ClientAbilityState.active) {
+        if (ClientAbilityState.level < 1) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -42,7 +42,12 @@ public class NitrogenBarOverlay {
 
         // 平滑过渡
         float target = ClientAbilityState.nitrogen;
-        ClientAbilityState.displayNitrogen += (target - ClientAbilityState.displayNitrogen) * 0.25f;
+        float difference = target - ClientAbilityState.displayNitrogen;
+        if (Math.abs(difference) < ClientAbilityState.maxNitrogen * 0.001f || target == 0f) {
+            ClientAbilityState.displayNitrogen = target;
+        } else {
+            ClientAbilityState.displayNitrogen += difference * 0.25f;
+        }
         float frac = ClientAbilityState.maxNitrogen <= 0f
                 ? 0f
                 : ClientAbilityState.displayNitrogen / ClientAbilityState.maxNitrogen;
@@ -54,7 +59,7 @@ public class NitrogenBarOverlay {
         // 氮气条（垂直居中于图标）
         int bx = x + ICON_SIZE + 4;
         int by = y + (ICON_SIZE - BAR_HEIGHT) / 2;
-        if (frac >= 1f) {
+        if (target >= ClientAbilityState.maxNitrogen && ClientAbilityState.maxNitrogen > 0) {
             g.blit(FULL_TEXTURE, bx, by, 0, 0f, 0f, BAR_WIDTH, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
         } else {
             g.blit(BG_TEXTURE, bx, by, 0, 0f, 0f, BAR_WIDTH, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
@@ -73,6 +78,6 @@ public class NitrogenBarOverlay {
         }
 
         // 等级文字
-        g.drawString(font, "Lv " + ClientAbilityState.level, bx + BAR_WIDTH + 5, by + 1, 0xFFa8d8ff);
+        g.drawString(font, "Lv " + ClientAbilityState.level, bx + BAR_WIDTH + 5, by + 1, ClientAbilityState.active ? 0xFFa8d8ff : 0xFFa0a5ae);
     }
 }

@@ -69,7 +69,7 @@ public class Config {
             .defineInRange("cryoRadius", 5, 1, 16);
 
     public static final ModConfigSpec.DoubleValue CRYO_DAMAGE = BUILDER
-            .comment("Lv5 低温领域每脉冲对生物的冰冻伤害。")
+            .comment("Lv5 完全冻结后每 40 tick 的基础冻伤，0 关闭伤害，仍会积冷。")
             .defineInRange("cryoDamage", 1.0, 0.0, 100.0);
 
     public static final ModConfigSpec.BooleanValue CRYO_HOSTILE_ONLY = BUILDER
@@ -109,8 +109,12 @@ public class Config {
             .define("mekanismGasId", "mekanism:hydrogen");
 
     public static final ModConfigSpec.IntValue MEKANISM_CHARGE_MB = BUILDER
-            .comment("Lv5 反向充能每脉冲向每个储罐注入的气体量（mB）。")
+            .comment("Lv5 每脉冲向所有储罐分配的溢出气体总上限（mB）。")
             .defineInRange("mekanismChargeMb", 20, 1, 100000);
+
+    public static final ModConfigSpec.BooleanValue MEKANISM_AUTO_DRAIN = BUILDER
+            .comment("装甲关闭时，是否允许已觉醒玩家从附近和背包中的 Mekanism 容器自动补气。")
+            .define("mekanismAutoDrain", true);
 
     public static final ModConfigSpec.IntValue MEKANISM_DRAIN_MB = BUILDER
             .comment("每脉冲从 Mekanism 储罐抽取的气体量（mB，用于兼容获取氮气）。")

@@ -13,6 +13,10 @@ public class ModAttachments {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Offense_armer.MODID);
 
+    // 只存在于被渲染的实体上，离开视野后与实体一同释放。
+    public static final Supplier<AttachmentType<Boolean>> SHELL_ACTIVE = ATTACHMENT_TYPES.register(
+            "shell_active", () -> AttachmentType.builder(() -> false).build());
+
     public static final Supplier<AttachmentType<NitrogenAbility>> NITROGEN_ABILITY = ATTACHMENT_TYPES.register(
             "nitrogen_ability",
             () -> AttachmentType.builder(NitrogenAbility::new)

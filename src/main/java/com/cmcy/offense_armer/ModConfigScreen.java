@@ -64,7 +64,7 @@ public class ModConfigScreen {
         cryo.addEntry(e.startIntField(Component.literal("领域半径（格）"), Config.cryoRadius)
                 .setDefaultValue(5).setMin(1).setMax(16)
                 .setSaveConsumer(v -> { Config.CRYO_RADIUS.set(v); Config.cryoRadius = v; }).build());
-        cryo.addEntry(e.startDoubleField(Component.literal("冰冻伤害"), Config.cryoDamage)
+        cryo.addEntry(e.startDoubleField(Component.literal("完全冻结后的基础伤害 / 2 秒"), Config.cryoDamage)
                 .setDefaultValue(1.0).setMin(0.0).setMax(100.0)
                 .setSaveConsumer(v -> { Config.CRYO_DAMAGE.set(v); Config.cryoDamage = v; }).build());
         cryo.addEntry(e.startBooleanToggle(Component.literal("只攻击敌对生物（不攻击动物）"), Config.cryoHostileOnly)
@@ -100,6 +100,8 @@ public class ModConfigScreen {
                 .setSaveConsumer(v -> { Config.BURST_DROP_ITEMS.set(v); Config.burstDropItems = v; }).build());
 
         ConfigCategory compat = builder.getOrCreateCategory(Component.literal("兼容"));
+        compat.addEntry(e.startBooleanToggle(Component.literal("关闭装甲时自动补气"), Config.MEKANISM_AUTO_DRAIN.get())
+                .setDefaultValue(true).setSaveConsumer(Config.MEKANISM_AUTO_DRAIN::set).build());
         compat.addEntry(e.startStrField(Component.literal("Mekanism 气体 ID"), Config.mekanismGasId)
                 .setDefaultValue("mekanism:hydrogen")
                 .setSaveConsumer(v -> { Config.MEKANISM_GAS_ID.set(v); Config.mekanismGasId = v; }).build());

@@ -14,7 +14,7 @@ import net.minecraft.util.Mth;
 
 /**
  * 身体外层的氮气装甲渲染：能力开启时渲染半透明白色发光壳（带呼吸流动效果）。
- * 残影已改为粒子气流尾迹（见 {@link AbilityEvents#spawnTrail}）。
+ * 残影已改为粒子气流尾迹（见 {@link AbilityEffects#spawnTrail}）。
  */
 public class NitrogenShellLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private static final ResourceLocation SHELL_TEXTURE =
@@ -28,7 +28,7 @@ public class NitrogenShellLayer extends RenderLayer<AbstractClientPlayer, Player
     public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, AbstractClientPlayer player,
                        float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
                        float netHeadYaw, float headPitch) {
-        if (!ClientAbilityState.active) {
+        if (!player.getData(ModAttachments.SHELL_ACTIVE.get())) {
             return;
         }
         PlayerModel<AbstractClientPlayer> model = this.getParentModel();

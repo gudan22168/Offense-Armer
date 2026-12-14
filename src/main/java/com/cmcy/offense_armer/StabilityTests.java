@@ -135,8 +135,8 @@ public class StabilityTests {
         boolean flying = abilities.flying;
         boolean mayfly = abilities.mayfly;
         float speed = abilities.getFlyingSpeed();
+        var ability = new NitrogenAbility(5, 100, true);
         try {
-            var ability = new NitrogenAbility(5, 100, true);
             ability.setBursting(true);
             abilities.flying = true;
             abilities.mayfly = true;
@@ -150,6 +150,7 @@ public class StabilityTests {
             test.assertBlockPresent(Blocks.AIR, CENTER.below());
             test.succeed();
         } finally {
+            FlightController.cleanupFlight(user, ability);
             user.setPos(previous);
             abilities.flying = flying;
             abilities.mayfly = mayfly;

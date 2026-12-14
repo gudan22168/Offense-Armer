@@ -24,6 +24,7 @@ public class NitrogenCommand {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     NitrogenAbility a = player.getData(ModAttachments.NITROGEN_ABILITY.get());
                                     a.setLevel(lvl);
+                                    FlightController.reconcile(player, a);
                                     ModNetwork.syncToClient(player, a);
                                     return 1;
                                 })))
@@ -42,16 +43,16 @@ public class NitrogenCommand {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     NitrogenAbility a = player.getData(ModAttachments.NITROGEN_ABILITY.get());
                                     a.setNitrogen(amt);
-                                    ModNetwork.syncToClient(player, a);
+                                    if (!AbilityEvents.deactivateIfEmpty(player, a)) {
+                                        ModNetwork.syncToClient(player, a);
+                                    }
                                     return 1;
                                 })))
                 .then(Commands.literal("toggle")
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             NitrogenAbility a = player.getData(ModAttachments.NITROGEN_ABILITY.get());
-                            a.setActive(!a.isActive());
-                            ModNetwork.syncToClient(player, a);
-                            return 1;
+                            return AbilityEvents.toggle(player, a) ? 1 : 0;
                         })));
     }
 }
