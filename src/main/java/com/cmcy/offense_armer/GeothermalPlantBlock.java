@@ -1,7 +1,5 @@
 package com.cmcy.offense_armer;
 
-import java.util.List;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
@@ -65,7 +63,7 @@ public class GeothermalPlantBlock extends Block implements EntityBlock {
         // 2×2 四格是否都能放
         for (int dx = 0; dx <= 1; dx++) {
             for (int dz = 0; dz <= 1; dz++) {
-                if (!level.getBlockState(pos.offset(dx, 0, dz)).canBeReplaced(ctx)) {
+                if (!MachinePlacement.canReplace(ctx, pos.offset(dx, 0, dz))) {
                     return null;
                 }
             }
@@ -97,32 +95,38 @@ public class GeothermalPlantBlock extends Block implements EntityBlock {
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        if (!level.isClientSide() && placer instanceof Player player
+                && level.getBlockEntity(pos) instanceof GeothermalPlantBlockEntity plant) {
+            plant.setOwner(player);
+        }
         level.setBlock(pos.east(), state.setValue(PART, Part.NE), 3);
         level.setBlock(pos.south(), state.setValue(PART, Part.SW), 3);
         level.setBlock(pos.south().east(), state.setValue(PART, Part.SE), 3);
     }
 
     @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide()) {
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moving) {
+        // 同方块属性变化（例如安装送热棒）不拆机。只有最初被破坏的一格走正常掉落。
+        if (!level.isClientSide() && !replacement.is(this) && !level.restoringBlockSnapshots) {
             BlockPos master = getMasterPos(pos, state);
-            if (level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity be) {
-                Containers.dropContents(level, master, be.getInventory());
-            }
-            // 移除其余 3 格（被挖这格交给原版掉落）
-            for (int dx = 0; dx <= 1; dx++) {
-                for (int dz = 0; dz <= 1; dz++) {
-                    BlockPos p = master.offset(dx, 0, dz);
-                    if (p.equals(pos)) {
-                        continue;
+            if (pos.equals(master)) {
+                if (level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity be) {
+                    Containers.dropContents(level, master, be.getInventory());
+                }
+                for (BlockPos p : BlockPos.betweenClosed(master, master.east().south())) {
+                    BlockState other = level.getBlockState(p);
+                    if (!p.equals(master) && other.is(this) && getMasterPos(p, other).equals(master)) {
+                        level.removeBlock(p.immutable(), false);
                     }
-                    if (level.getBlockState(p).is(this)) {
-                        level.removeBlock(p, false);
-                    }
+                }
+            } else {
+                BlockState main = level.getBlockState(master);
+                if (main.is(this) && main.getValue(PART) == Part.NW) {
+                    level.removeBlock(master, false);
                 }
             }
         }
-        return super.playerWillDestroy(level, pos, state, player);
+        super.onRemove(state, level, pos, replacement, moving);
     }
 
     @Override
@@ -130,13 +134,17 @@ public class GeothermalPlantBlock extends Block implements EntityBlock {
                                               Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof HeatRodItem) {
             BlockPos master = getMasterPos(pos, state);
-            if (level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity be && be.tryInsertRod(stack)) {
-                return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            if (!level.isClientSide() && level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity be) {
+                if (be.canManage(player)) {
+                    be.tryInsertRod(stack);
+                } else {
+                    player.displayClientMessage(Component.translatable("message.offense_armer.plant_denied"), true);
+                }
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide());
         }
         if (stack.getItem() instanceof PowerLinkerItem) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }
         openPlantMenu(level, pos, state, player);
         return ItemInteractionResult.sidedSuccess(level.isClientSide());
@@ -155,7 +163,11 @@ public class GeothermalPlantBlock extends Block implements EntityBlock {
         }
         BlockPos master = getMasterPos(pos, state);
         if (level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity be) {
-            player.openMenu(be, buf -> buf.writeBlockPos(be.getBlockPos()));
+            if (be.canManage(player)) {
+                player.openMenu(be, buf -> buf.writeBlockPos(be.getBlockPos()));
+            } else {
+                player.displayClientMessage(Component.translatable("message.offense_armer.plant_denied"), true);
+            }
         }
     }
 

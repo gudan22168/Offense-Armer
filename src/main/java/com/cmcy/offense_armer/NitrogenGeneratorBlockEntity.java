@@ -106,6 +106,7 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
 
     public NitrogenGeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.NITROGEN_GENERATOR_BE.get(), pos, state);
+        inventory.addListener(ignored -> setChanged());
     }
 
     public int getEnergy() {

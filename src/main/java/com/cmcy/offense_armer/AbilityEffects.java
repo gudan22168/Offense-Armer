@@ -4,7 +4,6 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,9 +12,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 /**
  * 能力特效：马赫环、氮气尾迹、低温领域。
@@ -52,15 +52,24 @@ public final class AbilityEffects {
         BlockPos center = player.blockPosition();
         Level level = player.level();
 
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dy = -r; dy <= r; dy++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    BlockPos bp = center.offset(dx, dy, dz);
-                    BlockState state = level.getBlockState(bp);
-                    FluidState fluid = state.getFluidState();
-                    if (fluid.is(FluidTags.WATER) && fluid.isSource()) {
-                        level.setBlock(bp, Blocks.FROSTED_ICE.defaultBlockState(), 3);
-                    }
+        if (Config.CRYO_FREEZE_WATER.get() && player.mayBuild() && !player.isSpectator()) {
+            for (BlockPos cursor : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
+                if (!level.hasChunkAt(cursor)) {
+                    continue;
+                }
+                BlockState state = level.getBlockState(cursor);
+                // 含水楼梯、箱子等也返回水源流体，只允许替换水方块本身。
+                if (!state.is(Blocks.WATER) || !state.getFluidState().isSource()) {
+                    continue;
+                }
+                BlockPos pos = cursor.immutable();
+                BlockState ice = Blocks.FROSTED_ICE.defaultBlockState();
+                if (!TerrainAccess.mayChange(player, pos, state)) {
+                    continue;
+                }
+                var event = NeoForge.EVENT_BUS.post(new BlockEvent.FluidPlaceBlockEvent(level, pos, pos, ice));
+                if (!event.isCanceled() && event.getNewState() == ice && level.getBlockState(pos) == state) {
+                    level.setBlock(pos, ice, 3);
                 }
             }
         }

@@ -39,7 +39,7 @@ public class LinkerHighlightRenderer {
         if (linker.isEmpty()) {
             return;
         }
-        BlockPos pos = PowerLinkerItem.getSelectedPlant(linker);
+        BlockPos pos = PowerLinkerItem.getSelectedPlant(linker, mc.level);
         if (pos == null) {
             return;
         }

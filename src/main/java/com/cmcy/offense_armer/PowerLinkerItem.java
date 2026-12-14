@@ -14,7 +14,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import java.util.List;
@@ -24,6 +23,7 @@ import java.util.List;
  */
 public class PowerLinkerItem extends Item {
     private static final String KEY_PLANT = "Plant";
+    private static final String KEY_DIMENSION = "PlantDimension";
 
     public PowerLinkerItem(Properties properties) {
         super(properties);
@@ -44,8 +44,15 @@ public class PowerLinkerItem extends Item {
         if (state.is(ModBlocks.GEOTHERMAL_PLANT.get())) {
             if (!level.isClientSide()) {
                 BlockPos master = GeothermalPlantBlock.getMasterPos(pos, state);
-                CustomData.update(DataComponents.CUSTOM_DATA, stack,
-                        tag -> tag.putLong(KEY_PLANT, master.asLong()));
+                if (!(level.getBlockEntity(master) instanceof GeothermalPlantBlockEntity plant)
+                        || !plant.canManage(player)) {
+                    player.displayClientMessage(Component.translatable("message.offense_armer.plant_denied"), true);
+                    return InteractionResult.FAIL;
+                }
+                CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                    tag.putLong(KEY_PLANT, master.asLong());
+                    tag.putString(KEY_DIMENSION, level.dimension().location().toString());
+                });
                 player.displayClientMessage(Component.translatable("message.offense_armer.linker_selected",
                         master.getX(), master.getY(), master.getZ()), true);
             }
@@ -76,19 +83,24 @@ public class PowerLinkerItem extends Item {
     }
 
     private static void handleLink(Player player, ItemStack stack, BlockPos clickedPos, Level level) {
-        BlockPos plantPos = getSelectedPlant(stack);
+        BlockPos plantPos = getSelectedPlant(stack, level);
         if (plantPos == null) {
             player.displayClientMessage(Component.translatable("message.offense_armer.linker_no_plant"), true);
-            return;
-        }
-        if (!(level.getBlockEntity(plantPos) instanceof GeothermalPlantBlockEntity plant)) {
-            player.displayClientMessage(Component.translatable("message.offense_armer.linker_plant_gone"), true);
             return;
         }
         BlockPos devicePos = resolveTarget(level, clickedPos);
         double range = Config.geoWirelessRadius;
         if (plantPos.distSqr(devicePos) > range * range) {
             player.displayClientMessage(Component.translatable("message.offense_armer.linker_too_far"), true);
+            return;
+        }
+        if (!level.hasChunkAt(plantPos) || !level.hasChunkAt(devicePos)
+                || !(level.getBlockEntity(plantPos) instanceof GeothermalPlantBlockEntity plant)) {
+            player.displayClientMessage(Component.translatable("message.offense_armer.linker_plant_gone"), true);
+            return;
+        }
+        if (!plant.canManage(player) || !level.mayInteract(player, devicePos)) {
+            player.displayClientMessage(Component.translatable("message.offense_armer.plant_denied"), true);
             return;
         }
         IEnergyStorage storage = EnergyHelper.findAny(level, devicePos);
@@ -99,26 +111,26 @@ public class PowerLinkerItem extends Item {
         if (plant.addLink(devicePos)) {
             player.displayClientMessage(Component.translatable("message.offense_armer.linker_linked",
                     devicePos.getX(), devicePos.getY(), devicePos.getZ()), true);
-            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                ModNetwork.syncPlantLinks(sp, plant);
-            }
         } else {
             player.displayClientMessage(Component.translatable("message.offense_armer.linker_already"), true);
         }
     }
 
-    public static BlockPos getSelectedPlant(ItemStack stack) {
+    public static BlockPos getSelectedPlant(ItemStack stack, Level level) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) {
             return null;
         }
         CompoundTag tag = data.copyTag();
-        return tag.contains(KEY_PLANT) ? BlockPos.of(tag.getLong(KEY_PLANT)) : null;
+        if (level != null && !level.dimension().location().toString().equals(tag.getString(KEY_DIMENSION))) {
+            return null;
+        }
+        return tag.contains(KEY_PLANT) && tag.contains(KEY_DIMENSION) ? BlockPos.of(tag.getLong(KEY_PLANT)) : null;
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        BlockPos pos = getSelectedPlant(stack);
+        BlockPos pos = getSelectedPlant(stack, null);
         if (pos != null) {
             tooltip.add(Component.translatable("tooltip.offense_armer.linker_bound",
                     pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.AQUA));

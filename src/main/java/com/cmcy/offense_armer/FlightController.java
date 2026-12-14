@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -23,7 +24,9 @@ public final class FlightController {
             player.getAbilities().mayfly = true;
             player.onUpdateAbilities();
         }
-        if (!player.getAbilities().flying) {
+        boolean flying = player.getAbilities().flying;
+        boolean moved = ability.updateFlightPosition(flying ? player.position() : null);
+        if (!flying) {
             return;
         }
         ability.consumeNitrogen((float) Config.flightExtraDrain);
@@ -36,7 +39,7 @@ public final class FlightController {
             }
             if (player.isShiftKeyDown()) {
                 digDownward(player);
-            } else {
+            } else if (moved) {
                 breakBlocksInPath(player);
             }
             AbilityEffects.spawnMachRing(player);
@@ -95,11 +98,15 @@ public final class FlightController {
     }
 
     private static void tryBreak(ServerPlayer player, BlockPos bp) {
-        BlockState state = player.level().getBlockState(bp);
-        if (state.isAir()) {
+        if (!Config.BURST_BREAK_BLOCKS.get() || !player.level().hasChunkAt(bp)) {
             return;
         }
-        if (state.getDestroySpeed(player.level(), bp) < 0f) {
+        BlockState state = player.level().getBlockState(bp);
+        // 爆冲不拆容器、机器或其他方块实体，也不命中纯流体。
+        if (state.isAir() || state.hasBlockEntity() || state.getBlock() instanceof LiquidBlock) {
+            return;
+        }
+        if (state.getDestroySpeed(player.level(), bp) < 0f || !TerrainAccess.mayChange(player, bp, state)) {
             return;
         }
         player.level().destroyBlock(bp, Config.burstDropItems, player);

@@ -2,6 +2,7 @@ package com.cmcy.offense_armer;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 玩家身上挂载的「氮气装甲」能力数据。
@@ -16,6 +17,7 @@ public class NitrogenAbility {
     private boolean active;
     /** 爆冲状态（客户端按键同步，不持久化）。 */
     private boolean bursting;
+    private Vec3 lastFlightPosition;
     /** 耗尽后的落地免伤宽限期（tick 数，不持久化）。 */
     private int fallGraceTicks;
 
@@ -37,6 +39,7 @@ public class NitrogenAbility {
 
     public void setLevel(int level) {
         this.level = Math.max(0, Math.min(MAX_LEVEL, level));
+        lastFlightPosition = null;
     }
 
     public float getNitrogen() {
@@ -53,6 +56,17 @@ public class NitrogenAbility {
 
     public void setActive(boolean active) {
         this.active = active;
+        if (!active) {
+            bursting = false;
+            lastFlightPosition = null;
+        }
+    }
+
+    /** 服务器收到的位置才算移动。首次起飞和悬停不应拆掉脚下的方块。 */
+    boolean updateFlightPosition(Vec3 current) {
+        Vec3 previous = lastFlightPosition;
+        lastFlightPosition = current;
+        return previous != null && current != null && previous.distanceToSqr(current) > 1.0E-6;
     }
 
     public boolean isBursting() {

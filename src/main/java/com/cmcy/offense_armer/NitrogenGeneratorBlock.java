@@ -58,7 +58,7 @@ public class NitrogenGeneratorBlock extends Block implements EntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         Direction facing = ctx.getHorizontalDirection().getOpposite();
         BlockPos otherPos = ctx.getClickedPos().relative(facing.getClockWise());
-        if (!ctx.getLevel().getBlockState(otherPos).canBeReplaced(ctx)) {
+        if (!MachinePlacement.canReplace(ctx, otherPos)) {
             return null; // 右半放不下，取消整台机器的放置
         }
         return this.defaultBlockState().setValue(FACING, facing).setValue(PART, Part.LEFT);
@@ -68,32 +68,25 @@ public class NitrogenGeneratorBlock extends Block implements EntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         Direction facing = state.getValue(FACING);
         BlockPos otherPos = pos.relative(facing.getClockWise());
-        if (level.getBlockState(otherPos).isAir()) {
-            level.setBlock(otherPos, state.setValue(PART, Part.RIGHT), 3);
-        }
+        level.setBlock(otherPos, state.setValue(PART, Part.RIGHT), UPDATE_ALL);
     }
 
     @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide()) {
-            // 掉落机器内的分子筛
-            if (level.getBlockEntity(pos) instanceof NitrogenGeneratorBlockEntity be) {
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moving) {
+        if (!level.isClientSide() && !replacement.is(this) && !level.restoringBlockSnapshots) {
+            Part part = state.getValue(PART);
+            if (part == Part.RIGHT && level.getBlockEntity(pos) instanceof NitrogenGeneratorBlockEntity be) {
                 Containers.dropContents(level, pos, be.getInventory());
             }
-            Part part = state.getValue(PART);
             Direction facing = state.getValue(FACING);
-            BlockPos otherPos = part == Part.LEFT
-                    ? pos.relative(facing.getClockWise())
-                    : pos.relative(facing.getCounterClockWise());
+            BlockPos otherPos = pos.relative(part == Part.LEFT ? facing.getClockWise() : facing.getCounterClockWise());
             BlockState other = level.getBlockState(otherPos);
-            if (other.is(this) && other.getValue(PART) != part) {
-                if (level.getBlockEntity(otherPos) instanceof NitrogenGeneratorBlockEntity otherBe) {
-                    Containers.dropContents(level, otherPos, otherBe.getInventory());
-                }
+            // 当前格已替换，另一半的 onRemove 不会再拆回这一格。
+            if (other.is(this) && other.getValue(FACING) == facing && other.getValue(PART) != part) {
                 level.removeBlock(otherPos, false);
             }
         }
-        return super.playerWillDestroy(level, pos, state, player);
+        super.onRemove(state, level, pos, replacement, moving);
     }
 
     @Nullable

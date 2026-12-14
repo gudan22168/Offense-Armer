@@ -13,21 +13,24 @@ import net.minecraft.world.item.ItemStack;
  * 地热电站管理界面：显示储能、连接数（详细连接列表通过网络包同步）。
  */
 public class GeothermalPlantMenu extends AbstractContainerMenu {
+    private final GeothermalPlantBlockEntity plant;
     private final BlockPos plantPos;
     private final ContainerData data;
 
     // 客户端
     public GeothermalPlantMenu(int containerId, Inventory playerInventory, FriendlyByteBuf buf) {
-        this(containerId, playerInventory, buf.readBlockPos(), new SimpleContainerData(6));
+        this(containerId, playerInventory, buf.readBlockPos(), new SimpleContainerData(6), null);
     }
 
     // 服务端
     public GeothermalPlantMenu(int containerId, Inventory playerInventory, GeothermalPlantBlockEntity be) {
-        this(containerId, playerInventory, be.getBlockPos(), be.getData());
+        this(containerId, playerInventory, be.getBlockPos(), be.getData(), be);
     }
 
-    private GeothermalPlantMenu(int containerId, Inventory playerInventory, BlockPos pos, ContainerData data) {
+    private GeothermalPlantMenu(int containerId, Inventory playerInventory, BlockPos pos, ContainerData data,
+                                GeothermalPlantBlockEntity plant) {
         super(ModMenus.GEOTHERMAL_PLANT.get(), containerId);
+        this.plant = plant;
         this.plantPos = pos;
         this.data = data;
         this.addDataSlots(data);
@@ -68,7 +71,15 @@ public class GeothermalPlantMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.level().getBlockEntity(plantPos) instanceof GeothermalPlantBlockEntity
-                && player.distanceToSqr(plantPos.getX() + 0.5, plantPos.getY() + 0.5, plantPos.getZ() + 0.5) < 64.0;
+        if (plant == null) {
+            return player.level().isClientSide();
+        }
+        return player.distanceToSqr(plantPos.getX() + 0.5, plantPos.getY() + 0.5, plantPos.getZ() + 0.5) < 64.0
+                && plant.canManage(player) && player.level().hasChunkAt(plantPos)
+                && player.level().getBlockEntity(plantPos) == plant;
+    }
+
+    GeothermalPlantBlockEntity getPlant() {
+        return plant;
     }
 }

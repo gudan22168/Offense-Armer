@@ -2,11 +2,13 @@ package com.cmcy.offense_armer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
@@ -22,7 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,6 +34,8 @@ import org.jetbrains.annotations.Nullable;
 public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvider {
     public static final int MAX_ENERGY = 100_000;
 
+    @Nullable
+    private UUID owner;
     private int energy = 0;
     private int lavaMined = 0;
     private int lastScanFound = 0;
@@ -113,6 +117,18 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
         super(ModBlocks.GEOTHERMAL_PLANT_BE.get(), pos, state);
     }
 
+    void setOwner(Player player) {
+        owner = player.getUUID();
+        setChanged();
+    }
+
+    // 旧存档没有放置者记录，保留原有的共享使用方式。
+    boolean canManage(Player player) {
+        return level != null && player.level() == level && !isRemoved()
+                && !player.isSpectator() && player.mayBuild() && level.mayInteract(player, worldPosition)
+                && (owner == null || owner.equals(player.getUUID()) || player.hasPermissions(2));
+    }
+
     public IEnergyStorage getEnergyStorage() {
         return energyStorage;
     }
@@ -125,10 +141,7 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-            ModNetwork.syncPlantLinks(sp, this);
-        }
-        return new GeothermalPlantMenu(containerId, playerInventory, this);
+        return canManage(player) ? new GeothermalPlantMenu(containerId, playerInventory, this) : null;
     }
 
     public SimpleContainer getInventory() {
@@ -183,8 +196,9 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
             be.setChanged();
         }
         // 燃料不足时才去抽新的熔岩，避免把岩浆抽空
-        if (hasRod && be.lavaFuel < Config.geoFuelThreshold && level.getGameTime() % 20 == 0) {
-            be.scanAndExtract(level, pos);
+        if (hasRod && Config.GEO_EXTRACT_LAVA.get() && level instanceof ServerLevel server
+                && Math.floorMod(level.getGameTime() + pos.hashCode(), 20) == 0) {
+            be.scanAndExtract(server, pos);
         }
         // 按连接列表定向供电
         if (be.energy > 0 && !be.links.isEmpty()) {
@@ -193,6 +207,9 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
             for (BlockPos target : be.links) {
                 if (be.energy <= 0) {
                     break;
+                }
+                if (!level.hasChunkAt(target)) {
+                    continue;
                 }
                 int accepted = EnergyHelper.push(level, target, Math.min(be.energy, perLink));
                 if (accepted > 0) {
@@ -206,8 +223,8 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
         }
     }
 
-    /** 随机采样若干列，每列从机器下方一直找到基岩层，挖掉第一块熔岩。 */
-    private void scanAndExtract(Level level, BlockPos pos) {
+    /** 每轮从游标继续，仅扫描已加载区块。 */
+    void scanAndExtract(ServerLevel level, BlockPos pos) {
         // 储能已满：停止抽取，避免白白消耗送热棒
         if (this.energy >= MAX_ENERGY) {
             this.lastScanFound = -1;
@@ -241,17 +258,24 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
         int mined = 0;
         int scanned = 0;
         int budget = Math.min(160, total);
-        while (mined < target && scanned < budget) {
+        while (mined < target && scanned < budget && !inventory.getItem(0).isEmpty()
+                && lavaFuel < Config.geoFuelThreshold) {
             int[] o = columnOffsets.get(scanCursor);
             scanCursor = (scanCursor + 1) % total;
             scanned++;
             BlockPos column = pos.offset(o[0], 0, o[1]);
+            if (!level.hasChunkAt(column) || !level.getWorldBorder().isWithinBounds(column)) {
+                continue;
+            }
             for (int y = pos.getY() - 1; y >= level.getMinBuildHeight(); y--) {
                 BlockPos p = new BlockPos(column.getX(), y, column.getZ());
                 BlockState lava = level.getBlockState(p);
                 // 只抽源头岩浆（LEVEL == 0）；流动岩浆不算，避免一小片无限抽
                 if (lava.is(Blocks.LAVA) && lava.getValue(LiquidBlock.LEVEL) == 0) {
-                    level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                    if (!TerrainAccess.mayChange(FakePlayerFactory.getMinecraft(level), p, lava)
+                            || !level.setBlock(p, Blocks.AIR.defaultBlockState(), 3)) {
+                        break;
+                    }
                     this.lavaFuel += Config.geoBurnTicks;
                     mined++;
                     this.lavaMined++;
@@ -294,6 +318,9 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.saveAdditional(tag, provider);
+        if (owner != null) {
+            tag.putUUID("Owner", owner);
+        }
         tag.putInt("Energy", energy);
         tag.putInt("LavaMined", lavaMined);
         tag.putInt("LavaFuel", lavaFuel);
@@ -304,6 +331,7 @@ public class GeothermalPlantBlockEntity extends BlockEntity implements MenuProvi
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
+        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         if (tag.contains("Energy")) {
             energy = tag.getInt("Energy");
         }

@@ -6,7 +6,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 
 /**
@@ -28,10 +28,9 @@ public class Offense_armer {
         ModParticles.PARTICLE_TYPES.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-        modContainer.registerExtensionPoint(IConfigScreenFactory.class,
-                (container, screen) -> ModList.get().isLoaded("cloth_config")
-                        ? ModConfigScreen.create(screen)
-                        : null);
+        if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("cloth_config")) {
+            ClientSetup.registerConfigScreen(modContainer);
+        }
 
         LOGGER.info("Offense Armer (氮气装甲) 加载完成。");
     }

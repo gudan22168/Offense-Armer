@@ -31,12 +31,21 @@
 
 调试命令（需 op 权限）：`/nitrogen level <0~5>`、`/nitrogen fill`、`/nitrogen set <数值>`、`/nitrogen toggle`
 
+## 机器与地形保护
+
+- 新建地热电站由放置者和权限等级 2 及以上的管理员管理。旧存档里未记录放置者的电站继续共享。管理权限仅适用于界面、送热棒和连接器，方块拆除仍遵循服务器的保护规则。
+- 手持供电连接器右键电站，再按住 Shift 右键设备。绑定仅在当前维度有效。旧连接器需要重新右键电站，已建立的供电关系保留。
+- 爆冲悬停时不再破坏周围方块。按住 Shift 仍可主动下潜。爆冲和下潜跳过方块实体，低温领域只冻结独立水源。
+- 服务端可在 `config/offense_armer-common.toml` 中分别关闭 `burstBreakBlocks`、`cryoFreezeWater` 和 `geoExtractLava`，默认均开启。地热抽取会以 NeoForge 模拟玩家的身份请求破坏许可。
+
 ## 构建
 
 ```bash
-gradle build
+./gradlew build
 # 产物：build/libs/offense_armer-1.0-SNAPSHOT.jar
 ```
+
+用 Java 21 执行 `./gradlew runGameTestServer` 可在开发环境运行机器、权限和地形保护测试。Windows 下使用 `gradlew.bat`。测试使用默认配置。
 
 ## 配置
 

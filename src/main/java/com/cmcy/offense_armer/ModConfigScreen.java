@@ -110,6 +110,7 @@ public class ModConfigScreen {
                 .setDefaultValue(50).setMin(1).setMax(100000)
                 .setSaveConsumer(v -> { Config.MEKANISM_DRAIN_MB.set(v); Config.mekanismDrainMb = v; }).build());
 
+        builder.setSavingRunnable(Config.SPEC::save);
         return builder.build();
     }
 }

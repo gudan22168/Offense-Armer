@@ -52,6 +52,18 @@ public class Config {
             .comment("Lv5 将受到近战伤害按此比例反弹给攻击者（预留）。")
             .defineInRange("reflectRatio", 0.5, 0.0, 10.0);
 
+    public static final ModConfigSpec.BooleanValue CRYO_FREEZE_WATER = BUILDER
+            .comment("低温领域是否冻结独立的水源方块。")
+            .define("cryoFreezeWater", true);
+
+    public static final ModConfigSpec.BooleanValue BURST_BREAK_BLOCKS = BUILDER
+            .comment("爆冲和下潜是否允许破坏地形。")
+            .define("burstBreakBlocks", true);
+
+    public static final ModConfigSpec.BooleanValue GEO_EXTRACT_LAVA = BUILDER
+            .comment("地热电站是否允许抽取世界中的熔岩。关闭后仍可使用已存燃料。")
+            .define("geoExtractLava", true);
+
     public static final ModConfigSpec.IntValue CRYO_RADIUS = BUILDER
             .comment("Lv5 低温领域半径（格）。")
             .defineInRange("cryoRadius", 5, 1, 16);

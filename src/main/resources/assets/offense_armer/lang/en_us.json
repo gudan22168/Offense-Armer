@@ -25,6 +25,7 @@
   "message.offense_armer.no_nitrogen": "Not enough nitrogen.",
   "message.offense_armer.overloaded": "Overloaded, recovering nitrogen...",
   "message.offense_armer.geo_occupied": "A geothermal plant already exists in this chunk.",
+  "message.offense_armer.plant_denied": "You cannot manage this plant.",
   "message.offense_armer.linker_selected": "Plant selected: %s, %s, %s",
   "message.offense_armer.linker_no_plant": "Right-click a plant with the linker first",
   "message.offense_armer.linker_plant_gone": "The selected plant no longer exists",

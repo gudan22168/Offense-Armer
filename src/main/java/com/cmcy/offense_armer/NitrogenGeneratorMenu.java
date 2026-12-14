@@ -20,7 +20,7 @@ public class NitrogenGeneratorMenu extends AbstractContainerMenu {
     public static final int DATA_AIR = 1;
     public static final int DATA_NITROGEN = 2;
 
-    private final Container container;
+    private final NitrogenGeneratorBlockEntity machine;
     private final ContainerData data;
 
     // 客户端从网络创建
@@ -30,17 +30,18 @@ public class NitrogenGeneratorMenu extends AbstractContainerMenu {
 
     // 客户端本地创建
     public NitrogenGeneratorMenu(int containerId, Inventory playerInventory) {
-        this(containerId, playerInventory, new SimpleContainer(1), new SimpleContainerData(3));
+        this(containerId, playerInventory, new SimpleContainer(1), new SimpleContainerData(3), null);
     }
 
     // 服务端创建
     public NitrogenGeneratorMenu(int containerId, Inventory playerInventory, NitrogenGeneratorBlockEntity be) {
-        this(containerId, playerInventory, be.getInventory(), be.getData());
+        this(containerId, playerInventory, be.getInventory(), be.getData(), be);
     }
 
-    private NitrogenGeneratorMenu(int containerId, Inventory playerInventory, Container container, ContainerData data) {
+    private NitrogenGeneratorMenu(int containerId, Inventory playerInventory, Container container,
+                                  ContainerData data, NitrogenGeneratorBlockEntity machine) {
         super(ModMenus.NITROGEN_GENERATOR.get(), containerId);
-        this.container = container;
+        this.machine = machine;
         this.data = data;
 
         // 分子筛槽（GUI 背景在 89,33，物品在 90,34）
@@ -79,7 +80,10 @@ public class NitrogenGeneratorMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return container.stillValid(player);
+        return machine == null ? player.level().isClientSide()
+                : machine.getLevel() == player.level() && !machine.isRemoved()
+                && player.level().hasChunkAt(machine.getBlockPos())
+                && Container.stillValidBlockEntity(machine, player);
     }
 
     @Override

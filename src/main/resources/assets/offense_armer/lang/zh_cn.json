@@ -25,6 +25,7 @@
   "message.offense_armer.no_nitrogen": "氮气不足。",
   "message.offense_armer.overloaded": "你已过载，正在恢复氮气…",
   "message.offense_armer.geo_occupied": "该区块已有地热实验电站。",
+  "message.offense_armer.plant_denied": "你没有管理这座电站的权限。",
   "message.offense_armer.linker_selected": "已选择电站：%s, %s, %s",
   "message.offense_armer.linker_no_plant": "请先用连接器右键电站",
   "message.offense_armer.linker_plant_gone": "目标电站已不存在",

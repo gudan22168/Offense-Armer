@@ -2,6 +2,7 @@ package com.cmcy.offense_armer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -134,7 +135,7 @@ public class ModNetwork {
     public static void syncPlantLinks(ServerPlayer player, GeothermalPlantBlockEntity be) {
         List<PlantLink> list = new ArrayList<>();
         for (BlockPos p : be.getLinks()) {
-            var storage = be.getLevel() == null ? null : EnergyHelper.findAny(be.getLevel(), p);
+            var storage = player.level().hasChunkAt(p) ? EnergyHelper.findAny(player.level(), p) : null;
             list.add(new PlantLink(p,
                     storage == null ? -1 : storage.getEnergyStored(),
                     storage == null ? -1 : storage.getMaxEnergyStored()));
@@ -176,6 +177,20 @@ public class ModNetwork {
         }
     }
 
+    // 客户端坐标只用于比对，禁止用它定位或加载一台任意电站。
+    private static void withOpenPlant(IPayloadContext context, BlockPos pos,
+                                      Consumer<GeothermalPlantBlockEntity> action) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player
+                    && player.containerMenu instanceof GeothermalPlantMenu menu
+                    && menu.getPlantPos().equals(pos) && menu.stillValid(player)) {
+                var plant = menu.getPlant();
+                action.accept(plant);
+                syncPlantLinks(player, plant);
+            }
+        });
+    }
+
     public record RemoveLinkPayload(BlockPos plant, BlockPos device) implements CustomPacketPayload {
         public static final Type<RemoveLinkPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "remove_link"));
@@ -193,13 +208,7 @@ public class ModNetwork {
         }
 
         public static void handle(RemoveLinkPayload payload, IPayloadContext context) {
-            context.enqueueWork(() -> {
-                if (context.player() instanceof ServerPlayer sp
-                        && sp.level().getBlockEntity(payload.plant()) instanceof GeothermalPlantBlockEntity be) {
-                    be.removeLink(payload.device());
-                    syncPlantLinks(sp, be);
-                }
-            });
+            withOpenPlant(context, payload.plant(), plant -> plant.removeLink(payload.device()));
         }
     }
 
@@ -217,12 +226,7 @@ public class ModNetwork {
         }
 
         public static void handle(RequestLinksPayload payload, IPayloadContext context) {
-            context.enqueueWork(() -> {
-                if (context.player() instanceof ServerPlayer sp
-                        && sp.level().getBlockEntity(payload.plant()) instanceof GeothermalPlantBlockEntity be) {
-                    syncPlantLinks(sp, be);
-                }
-            });
+            withOpenPlant(context, payload.plant(), plant -> {});
         }
     }
 
@@ -240,13 +244,7 @@ public class ModNetwork {
         }
 
         public static void handle(ClearLinksPayload payload, IPayloadContext context) {
-            context.enqueueWork(() -> {
-                if (context.player() instanceof ServerPlayer sp
-                        && sp.level().getBlockEntity(payload.plant()) instanceof GeothermalPlantBlockEntity be) {
-                    be.clearLinks();
-                    syncPlantLinks(sp, be);
-                }
-            });
+            withOpenPlant(context, payload.plant(), GeothermalPlantBlockEntity::clearLinks);
         }
     }
 }
