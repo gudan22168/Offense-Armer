@@ -1,52 +1,41 @@
 package com.cmcy.offense_armer;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
-/** 设备共用的像素边框、嵌入式槽位与刻度表。 */
+/** Keep the type on the printed labels readable without spilling into the next instrument. */
 final class IndustrialUi {
-    static final int CASE = 0xFF121E28;
-    static final int EDGE = 0xFF425768;
-    static final int WELL = 0xFF081019;
-    static final int PANEL = 0xFF20313E;
-    static final int TEXT = 0xFFE9F2F5;
-    static final int DIM = 0xFFA1B6C4;
-    static final int MINT = 0xFF69EDDB;
-    static final int AIR = 0xFF88B8FF;
-    static final int AMBER = 0xFFFFB852;
-
     private IndustrialUi() {}
 
-    static void chassis(GuiGraphics g, int x, int y, int w, int h, int accent) {
-        g.fill(x + 3, y, x + w - 3, y + h, EDGE);
-        g.fill(x, y + 3, x + w, y + h - 3, EDGE);
-        g.fill(x + 1, y + 4, x + w - 1, y + h - 4, CASE);
-        g.fill(x + 4, y + 1, x + w - 4, y + h - 1, CASE);
-        g.fill(x + 4, y + 2, x + w - 4, y + 23, PANEL);
-        g.fill(x + 7, y + 7, x + 10, y + 18, accent);
-        g.fill(x + 5, y, x + 36, y + 2, accent);
-        for (int i = 0; i < 4; i++) {
-            int end = x + w - 8 - i * 5;
-            g.fill(end - 3, y + h - 4, end, y + h - 2, accent);
-        }
+    static void label(GuiGraphics g, Font font, Component text, int x, int y, int width, int color) {
+        float scale = Math.min(1f, (float) width / Math.max(1, font.width(text)));
+        g.pose().pushPose();
+        g.pose().translate(x, y + (1 - scale) * 4, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawString(font, text, 0, 0, color, false);
+        g.pose().popPose();
     }
 
-    static void slot(GuiGraphics g, int x, int y, int edge) {
-        g.fill(x - 1, y - 1, x + 17, y + 17, edge);
-        g.fill(x, y, x + 16, y + 16, WELL);
-        g.fill(x, y + 1, x + 16, y + 16, 0xFF1B2A36);
+    static void center(GuiGraphics g, Font font, Component text, int x, int y, int color) {
+        g.drawString(font, text, x - font.width(text) / 2, y, color, false);
     }
 
-    static void gauge(GuiGraphics g, int x, int y, int width, int height, float fraction, int color, int ticks) {
-        g.fill(x, y, x + width, y + height, WELL);
-        if (fraction > 0) {
-            int filled = Math.clamp((int) (width * fraction), 1, width);
-            g.fill(x, y, x + filled, y + height, color);
-            g.fill(x, y, x + filled, y + 1, 0x40FFFFFF);
-            g.fill(x, y + height - 1, x + filled, y + height, 0x42000000);
+    static void slot(GuiGraphics g, int x, int y) {
+        g.fill(x - 1, y - 1, x + 17, y + 17, 0xFFFFFFFF);
+        g.fill(x - 1, y - 1, x + 16, y + 16, 0xFF545954);
+        g.fill(x, y, x + 16, y + 16, 0xFF90938D);
+    }
+
+    static void dial(GuiGraphics g, int x, int y, float fraction) {
+        double angle = Math.toRadians(210 - 240 * Math.clamp(fraction, 0f, 1f));
+        double dx = Math.cos(angle), dy = -Math.sin(angle);
+        for (int i = -4; i <= 17; i++) {
+            int px = x + (int) Math.round(i * dx);
+            int py = y + (int) Math.round(i * dy);
+            g.fill(px, py, px + 2, py + 2, 0xFFB3361A);
         }
-        for (int i = 1; i < ticks; i++) {
-            int mark = x + width * i / ticks;
-            g.fill(mark, y, mark + 1, y + height, 0xAD091420);
-        }
+        g.fill(x - 2, y - 2, x + 4, y + 4, 0xFF593728);
+        g.fill(x, y, x + 2, y + 2, 0xFFFFCF72);
     }
 }

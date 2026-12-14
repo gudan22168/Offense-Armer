@@ -101,6 +101,9 @@ public class ModNetwork {
                 ClientAbilityState.level = payload.level();
                 ClientAbilityState.nitrogen = payload.nitrogen();
                 ClientAbilityState.maxNitrogen = payload.maxNitrogen();
+                if (!ClientAbilityState.active || !payload.active()) {
+                    ClientAbilityState.displayNitrogen = payload.nitrogen();
+                }
                 ClientAbilityState.active = payload.active();
             });
         }

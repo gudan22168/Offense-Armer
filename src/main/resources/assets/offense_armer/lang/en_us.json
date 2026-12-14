@@ -76,6 +76,7 @@
   "tooltip.offense_armer.guide.sieve": "Place in a powered generator. Each cycle costs 1 durability.",
   "tooltip.offense_armer.guide.linker": "Use on a plant, then sneak-use on a receiver.",
   "gui.offense_armer.filter": "Filter",
-  "gui.offense_armer.active": "ON",
-  "gui.offense_armer.idle": "OFF"
+  "item.offense_armer.nitrogen_grenade": "Liquid Nitrogen Grenade",
+  "entity.offense_armer.nitrogen_grenade": "Liquid Nitrogen Grenade",
+  "tooltip.offense_armer.nitrogen_grenade": "Freezing III within %s blocks for %s s. Spares players and allies."
 }

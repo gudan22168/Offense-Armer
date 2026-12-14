@@ -12,6 +12,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -194,7 +196,112 @@ public class AbilityTests {
         test.assertTrue(protectedMob.hasEffect(FreezingEffect.FREEZING), "Leather removed the effect");
         test.runAtTickTime(7, () -> {
             test.assertTrue(protectedMob.getTicksFrozen() == 0, "Leather failed");
-            test.assertTrue(mob.getTicksFrozen() > 0 && mob.getTicksFrozen() <= 8, "Overlapping fields stacked");
+            test.assertTrue(mob.getTicksFrozen() >= 20 && mob.getTicksFrozen() <= 32, "Overlapping fields stacked");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 160)
+    public static void fieldSlowsAndReleases(GameTestHelper test) {
+        var user = player(test);
+        test.setBlock(CENTER.below(), Blocks.STONE);
+        test.setBlock(CENTER.above(2), Blocks.STONE);
+        var mob = test.spawnWithNoFreeWill(EntityType.ZOMBIE, CENTER);
+        var speed = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+        double normal = speed.getValue();
+        var edge = test.spawnWithNoFreeWill(EntityType.CREEPER, CENTER.west());
+        edge.setNoGravity(true);
+        edge.setPos(user.position().add(0, 0, Config.cryoRadius + 0.05));
+        AbilityEffects.applyCryoField(user);
+        test.assertTrue(!edge.hasEffect(FreezingEffect.FREEZING), "Field exceeded configured radius");
+        edge.setPos(user.position().add(0, 0, Config.cryoRadius - 0.05));
+        AbilityEffects.applyCryoField(user);
+        test.assertTrue(edge.hasEffect(FreezingEffect.FREEZING), "Field shorter than configured radius");
+        edge.discard();
+        test.assertTrue(Math.abs(speed.getValue() / normal - 0.55) < 0.001, "Field did not slow immediately");
+        for (int t = 10; t <= 30; t += 10) {
+            test.runAtTickTime(t, () -> AbilityEffects.applyCryoField(user));
+        }
+        test.runAtTickTime(38, () -> test.assertTrue(mob.isFullyFrozen(), "Field failed to freeze a zombie"));
+        test.runAtTickTime(125, () -> {
+            test.assertTrue(!mob.hasEffect(FreezingEffect.FREEZING) && mob.getTicksFrozen() == 0
+                    && Math.abs(speed.getValue() - normal) < 0.0001, "Field left a speed modifier");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 120)
+    public static void grenadeHitsGround(GameTestHelper test) {
+        var user = player(test);
+        test.setBlock(CENTER.below(), Blocks.STONE);
+        user.setXRot(90);
+        user.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.NITROGEN_GRENADE.get(), 2));
+        var near = test.spawnWithNoFreeWill(EntityType.CREEPER, CENTER.east(2));
+        var far = test.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(7, 2, 7));
+        var pet = test.spawnWithNoFreeWill(EntityType.WOLF, CENTER.west(2));
+        pet.setNoGravity(true);
+        pet.setOwnerUUID(user.getUUID());
+        pet.setTame(true, true);
+        near.setNoGravity(true);
+        far.setNoGravity(true);
+        var speed = near.getAttribute(Attributes.MOVEMENT_SPEED);
+        double normal = speed.getValue();
+        ModItems.NITROGEN_GRENADE.get().use(test.getLevel(), user, InteractionHand.MAIN_HAND);
+        test.assertTrue(user.getMainHandItem().getCount() == 1, "Wrong item consumption");
+        test.runAtTickTime(6, () -> {
+            var effect = near.getEffect(FreezingEffect.FREEZING);
+            test.assertTrue(effect != null && effect.getAmplifier() == FreezingEffect.SPLASH
+                    && effect.getDuration() > 70, "Missing splash effect");
+            test.assertTrue(!far.hasEffect(FreezingEffect.FREEZING), "Splash exceeded its radius");
+            test.assertTrue(!pet.hasEffect(FreezingEffect.FREEZING), "Splash hit owner's wolf");
+            AbilityEffects.applyCryoField(user);
+            test.assertTrue(speed.getValue() <= 0.351 * normal, "Field overwrote stronger splash");
+            test.assertBlockPresent(Blocks.STONE, CENTER.below());
+        });
+        test.runAtTickTime(25, () -> test.assertTrue(near.isFullyFrozen(), "No flash freeze"));
+        test.runAtTickTime(88, () -> {
+            test.assertTrue(!near.hasEffect(FreezingEffect.FREEZING), "Splash did not expire");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void grenadeHitsEntity(GameTestHelper test) {
+        var user = player(test);
+        var mob = test.spawnWithNoFreeWill(EntityType.CREEPER, CENTER.north(2));
+        mob.setNoGravity(true);
+        var grenade = new NitrogenGrenade(test.getLevel(), user);
+        grenade.setPos(user.position().add(0, 0.3, 0));
+        grenade.setDeltaMovement(0, 0, -1);
+        test.getLevel().addFreshEntity(grenade);
+        test.runAtTickTime(5, () -> {
+            test.assertTrue(grenade.isRemoved() && mob.hasEffect(FreezingEffect.FREEZING), "Missed entity collision");
+            mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        });
+        test.runAtTickTime(9, () -> {
+            var speed = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+            test.assertTrue(speed.getValue() >= speed.getBaseValue() * 0.85, "Leather did not suppress chill");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void splashReturnsToField(GameTestHelper test) {
+        var user = player(test);
+        var mob = test.spawnWithNoFreeWill(EntityType.CREEPER, CENTER);
+        mob.setNoGravity(true);
+        var speed = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+        double normal = speed.getValue();
+        mob.addEffect(new MobEffectInstance(FreezingEffect.FREEZING, 5, FreezingEffect.SPLASH));
+        AbilityEffects.applyCryoField(user);
+        test.assertTrue(Math.abs(speed.getValue() / normal - 0.35) < 0.001, "Weak refresh reduced splash");
+        test.runAtTickTime(9, () -> {
+            var current = mob.getEffect(FreezingEffect.FREEZING);
+            test.assertTrue(current != null && current.getAmplifier() == FreezingEffect.FIELD,
+                    "Field missing after splash");
+            test.assertTrue(Math.abs(speed.getValue() / normal - 0.55) < 0.001, "Wrong speed after splash");
+            mob.removeEffect(FreezingEffect.FREEZING);
+            test.assertTrue(Math.abs(speed.getValue() - normal) < 0.0001, "Cleansing left a modifier");
             test.succeed();
         });
     }

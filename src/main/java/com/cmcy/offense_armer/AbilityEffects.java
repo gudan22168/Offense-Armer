@@ -3,6 +3,7 @@ package com.cmcy.offense_armer;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -91,7 +92,15 @@ public final class AbilityEffects {
                         && (!Config.cryoHostileOnly || e instanceof Enemy));
         for (LivingEntity mob : mobs) {
             // 短时间重复施加同一效果，多人领域重叠时只刷新时长。
-            mob.addEffect(new MobEffectInstance(FreezingEffect.FREEZING, 11, 0, false, true), player);
+            var previous = mob.getEffect(FreezingEffect.FREEZING);
+            if (previous != null && previous.getAmplifier() > FreezingEffect.FIELD && previous.getDuration() >= 15) {
+                continue;
+            }
+            if (previous == null && mob.canFreeze() && !mob.isOnFire()) {
+                player.serverLevel().sendParticles(ParticleTypes.SNOWFLAKE, mob.getX(), mob.getY(0.45), mob.getZ(),
+                        10, 0.26, 0.32, 0.26, 0.04);
+            }
+            mob.addEffect(new MobEffectInstance(FreezingEffect.FREEZING, 15, FreezingEffect.FIELD), player);
         }
     }
 

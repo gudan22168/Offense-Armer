@@ -69,7 +69,7 @@ public class Config {
             .defineInRange("cryoRadius", 5, 1, 16);
 
     public static final ModConfigSpec.DoubleValue CRYO_DAMAGE = BUILDER
-            .comment("Lv5 完全冻结后每 40 tick 的基础冻伤，0 关闭伤害，仍会积冷。")
+            .comment("冰冻效果完全冻结后每 40 tick 的基础冻伤，0 关闭伤害，仍会积冷。")
             .defineInRange("cryoDamage", 1.0, 0.0, 100.0);
 
     public static final ModConfigSpec.BooleanValue CRYO_HOSTILE_ONLY = BUILDER

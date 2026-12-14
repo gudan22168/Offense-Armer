@@ -18,6 +18,9 @@ public class ModItems {
     public static final DeferredItem<Item> LIQUID_NITROGEN_BOTTLE = ITEMS.register("liquid_nitrogen_bottle",
             () -> new LiquidNitrogenBottle(new Item.Properties().stacksTo(16)));
 
+    public static final DeferredItem<Item> NITROGEN_GRENADE = ITEMS.register("nitrogen_grenade",
+            () -> new NitrogenGrenadeItem(new Item.Properties().stacksTo(16)));
+
     public static final DeferredItem<Item> ABILITY_POTION_1 = ITEMS.register("ability_potion_1",
             () -> new AbilityPotionItem(new Item.Properties().stacksTo(1), 1));
     public static final DeferredItem<Item> ABILITY_POTION_2 = ITEMS.register("ability_potion_2",
@@ -51,6 +54,7 @@ public class ModItems {
                     .icon(() -> new ItemStack(LIQUID_NITROGEN_BOTTLE.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(LIQUID_NITROGEN_BOTTLE.get());
+                        output.accept(NITROGEN_GRENADE.get());
                         output.accept(ABILITY_POTION_1.get());
                         output.accept(ABILITY_POTION_2.get());
                         output.accept(ABILITY_POTION_3.get());

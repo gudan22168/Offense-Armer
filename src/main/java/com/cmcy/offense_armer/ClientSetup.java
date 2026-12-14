@@ -2,6 +2,7 @@ package com.cmcy.offense_armer;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
@@ -59,6 +60,11 @@ public class ClientSetup {
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.MACH_RING.get(), MachRingParticle.Provider::new);
         event.registerSpriteSet(ModParticles.NITRO_GLOW.get(), NitroGlowParticle.Provider::new);
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(NitrogenGrenade.TYPE.get(), ThrownItemRenderer::new);
     }
 
     @SubscribeEvent
