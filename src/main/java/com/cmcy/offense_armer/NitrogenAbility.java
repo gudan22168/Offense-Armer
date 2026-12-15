@@ -12,6 +12,7 @@ public class NitrogenAbility {
     /** 能力最高等级（原作 Level 4 为巅峰，Lv5 为超越原作的觉醒）。 */
     public static final int MAX_LEVEL = 5;
 
+    private DevelopmentProgress progress = new DevelopmentProgress();
     private int level;
     private float nitrogen;
     private boolean active;
@@ -39,12 +40,37 @@ public class NitrogenAbility {
         setActive(active);
     }
 
+    private NitrogenAbility(int level, float nitrogen, boolean active, java.util.Optional<DevelopmentProgress> saved) {
+        this(level, nitrogen, active);
+        saved.ifPresent(value -> progress = value);
+    }
+
+    DevelopmentProgress progress() {
+        return progress;
+    }
+
+    boolean needsTraining() {
+        return (level == 1 || level == 2) && progress.mastery() < DevelopmentProgress.MAX;
+    }
+
+    boolean tryDevelop(int next) {
+        if (next != level + 1 || next > MAX_LEVEL || needsTraining()) return false;
+        setLevel(next);
+        return true;
+    }
+
+    int efficiencyPercent() {
+        return level > 0 && level < MAX_LEVEL ? progress.mastery() / 10 : 0;
+    }
+
     public int getLevel() {
         return level;
     }
 
     public void setLevel(int level) {
-        this.level = Math.max(0, Math.min(MAX_LEVEL, level));
+        int next = Math.clamp(level, 0, MAX_LEVEL);
+        if (this.level != next) progress.resetStage();
+        this.level = next;
         if (this.level == 0) {
             setActive(false);
         }
@@ -135,11 +161,12 @@ public class NitrogenAbility {
     void settleTick(boolean flying) {
         double delta = Config.regenForLevel(level);
         if (active) {
-            if (nitrogen <= Config.drainPerTick) {
+            double upkeep = Config.drainPerTick * (100 - efficiencyPercent()) / 100;
+            if (nitrogen <= upkeep) {
                 setNitrogen(0);
                 return;
             }
-            delta -= Config.drainPerTick;
+            delta -= upkeep;
             if (level >= 4 && flying) {
                 delta -= Config.flightExtraDrain;
                 if (bursting) {
@@ -180,6 +207,7 @@ public class NitrogenAbility {
     public static final Codec<NitrogenAbility> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("level").forGetter(NitrogenAbility::getLevel),
             Codec.FLOAT.fieldOf("nitrogen").forGetter(NitrogenAbility::getNitrogen),
-            Codec.BOOL.fieldOf("active").forGetter(NitrogenAbility::isActive)
+            Codec.BOOL.fieldOf("active").forGetter(NitrogenAbility::isActive),
+            DevelopmentProgress.CODEC.optionalFieldOf("development").forGetter(a -> java.util.Optional.of(a.progress))
     ).apply(instance, NitrogenAbility::new));
 }

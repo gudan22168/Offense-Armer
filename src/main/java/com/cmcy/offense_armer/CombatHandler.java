@@ -1,6 +1,7 @@
 package com.cmcy.offense_armer;
 
 import net.minecraft.server.level.ServerPlayer;
+import com.cmcy.offense_armer.DevelopmentProgress.Skill;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -43,11 +44,16 @@ public class CombatHandler {
         }
         // Lv3 起：免疫落地伤害
         if (ability.getLevel() >= 3 && event.getSource().is(DamageTypes.FALL)) {
+            if (event.getOriginalAmount() >= 3) AbilityTraining.award(player, ability, Skill.CUSHION, null);
             event.setCanceled(true);
             return;
         }
 
         double reduction = Config.reductionForLevel(ability.getLevel());
+        // 即使服务器把减伤比例设为 0，承受敌对攻击仍需能完成一级训练。
+        if (event.getAmount() > 0) {
+            AbilityTraining.defend(player, ability, event.getSource().getEntity(), Skill.GUARD);
+        }
         if (reduction > 0.0) {
             event.setAmount(event.getAmount() * (float) (1.0 - reduction));
         }
@@ -82,6 +88,7 @@ public class CombatHandler {
         }
         event.setCanceled(true);
         Projectile projectile = event.getProjectile();
+        AbilityTraining.defend(player, ability, projectile.getOwner(), Skill.INTERCEPT);
         Vec3 pos = projectile.position();
         player.serverLevel().sendParticles(ModParticles.NITRO_GLOW.get(),
                 pos.x, pos.y, pos.z, 16, 0.15, 0.15, 0.15, 0.02);

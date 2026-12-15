@@ -105,6 +105,8 @@ public class IndustryTests {
 
     @GameTest(template = "test_empty")
     public static void survivalRecipes(GameTestHelper test) {
+        craft(test, ModItems.MEMORY_CARD.get(), Items.IRON_NUGGET, Items.COPPER_INGOT, Items.AIR,
+                Items.PAPER, Items.REDSTONE, Items.AIR, Items.AIR, Items.AIR, Items.AIR);
         craft(test, ModItems.NITROGEN_GRENADE.get(), Items.GUNPOWDER, Items.AIR, Items.AIR,
                 Items.AIR, Items.AIR, Items.AIR, Items.AIR, Items.AIR, ModItems.LIQUID_NITROGEN_BOTTLE.get());
         var iron = Items.IRON_INGOT;

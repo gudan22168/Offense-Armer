@@ -59,6 +59,9 @@ public final class FlightController {
             return;
         }
         var movement = ability.updateFlightPosition(player.position());
+        if (!player.isPassenger() && !player.isCreative() && ability.progress().travel(movement.length())) {
+            AbilityTraining.award(player, ability, DevelopmentProgress.Skill.FLIGHT, null);
+        }
         if (ability.isBursting()) {
             if (player.isShiftKeyDown()) {
                 digDownward(player);

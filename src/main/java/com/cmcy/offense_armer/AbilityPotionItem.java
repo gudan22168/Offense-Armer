@@ -26,7 +26,11 @@ public class AbilityPotionItem extends Item {
         if (player instanceof ServerPlayer sp) {
             NitrogenAbility ability = sp.getData(ModAttachments.NITROGEN_ABILITY.get());
             if (ability.getLevel() == targetLevel - 1) {
-                ability.setLevel(targetLevel);
+                if (!ability.tryDevelop(targetLevel)) {
+                    sp.displayClientMessage(Component.translatable("message.offense_armer.training_required",
+                            ability.progress().mastery()), true);
+                    return InteractionResultHolder.fail(stack);
+                }
                 sp.displayClientMessage(Component.translatable("message.offense_armer.level_up", targetLevel), false);
                 if (!sp.getAbilities().instabuild) {
                     stack.shrink(1);

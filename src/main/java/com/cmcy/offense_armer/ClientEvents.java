@@ -23,6 +23,11 @@ public class ClientEvents {
     @SubscribeEvent
     public static void industryTips(ItemTooltipEvent event) {
         var stack = event.getItemStack();
+        if (stack.is(ModItems.ABILITY_POTION_2.get()) || stack.is(ModItems.ABILITY_POTION_3.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.offense_armer.training_gate")
+                    .withStyle(ChatFormatting.GRAY));
+            return;
+        }
         String tip;
         if (stack.is(ModItems.GEOTHERMAL_PLANT.get())) {
             tip = "plant";

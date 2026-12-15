@@ -10,6 +10,10 @@ public class ModMenus {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, Offense_armer.MODID);
 
+    public static final DeferredHolder<MenuType<?>, MenuType<TerminalMenu>> TERMINAL =
+            MENUS.register("terminal", () -> IMenuTypeExtension.create((id, inventory, extra) ->
+                    new TerminalMenu(id, inventory, null)));
+
     public static final DeferredHolder<MenuType<?>, MenuType<NitrogenGeneratorMenu>> NITROGEN_GENERATOR =
             MENUS.register("nitrogen_generator", () -> IMenuTypeExtension.create(NitrogenGeneratorMenu::new));
 

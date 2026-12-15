@@ -1,0 +1,71 @@
+package com.cmcy.offense_armer;
+
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.ItemStack;
+
+/** 只向打开终端的玩家同步只读数据。唯一的按钮操作是将本卡档案标为已读。 */
+public final class TerminalMenu extends AbstractContainerMenu {
+    static final int READ = 1;
+    private static final int SIZE = 6;
+    private final ContainerData data = new SimpleContainerData(SIZE);
+    private final Player viewer;
+    private final InteractionHand hand;
+    private final ItemStack card;
+
+    TerminalMenu(int id, Inventory inventory, InteractionHand hand) {
+        super(ModMenus.TERMINAL.get(), id);
+        this.viewer = inventory.player;
+        this.hand = hand;
+        card = hand == null ? ItemStack.EMPTY : viewer.getItemInHand(hand);
+        refresh();
+        addDataSlots(data);
+    }
+
+    private void refresh() {
+        if (hand == null) return;
+        var ability = viewer.getData(ModAttachments.NITROGEN_ABILITY.get());
+        data.set(0, ability.getLevel());
+        data.set(1, ability.progress().mastery());
+        data.set(2, ability.progress().skills());
+        data.set(3, ability.progress().archives());
+        data.set(4, MemoryCardItem.data(card));
+        data.set(5, ability.efficiencyPercent());
+    }
+
+    int level() { return data.get(0); }
+    int mastery() { return data.get(1); }
+    int skills() { return data.get(2); }
+    int archives() { return data.get(3); }
+    int research() { return data.get(4); }
+    int efficiency() { return data.get(5); }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return player == viewer && player.isAlive() && (hand == null ||
+                (player.getItemInHand(hand) == card && card.is(ModItems.MEMORY_CARD.get())));
+    }
+
+    @Override
+    public void broadcastChanges() {
+        refresh();
+        super.broadcastChanges();
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int button) {
+        if (button != READ || hand == null || !stillValid(player) || MemoryCardItem.data(card) == 0) return false;
+        player.getData(ModAttachments.NITROGEN_ABILITY.get()).progress().readArchive(MemoryCardItem.data(card));
+        refresh();
+        return true;
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        return ItemStack.EMPTY;
+    }
+}
