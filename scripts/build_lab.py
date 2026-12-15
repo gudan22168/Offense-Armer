@@ -6,6 +6,7 @@ from build_machines import ASSETS, png
 
 DATA = ASSETS.parents[1] / 'data'
 NAMES = {
+    'lab_chair': ('实验室座椅', 'Laboratory Chair'),
     'lab_stairs': ('实验室金属墙楼梯', 'Laboratory Metal Stairs'),
     'lab_slab': ('实验室金属墙台阶', 'Laboratory Metal Slab'),
     'lab_door': ('实验室金属门', 'Laboratory Metal Door'),
@@ -17,7 +18,7 @@ NAMES = {
     'lab_wall_rib': ('实验室金属墙立柱 · 细', 'Slim Laboratory Wall Rib'),
     'lab_railing': ('实验室金属栏杆', 'Laboratory Metal Railing'),
     'lab_column': ('科技立柱', 'Technology Pillar'),
-    'lab_floor': ('实验室地板 · 大号地砖', 'Large Laboratory Floor Tile'),
+    'lab_floor': ('实验室地板', 'Laboratory Floor'),
     'lab_ceiling_light': ('实验室吸顶灯', 'Laboratory Ceiling Light'),
 }
 ID = 'offense_armer:'
@@ -295,7 +296,7 @@ def resources():
         pool=dict(rolls=1,entries=[dict(type='minecraft:item',name=ID+name)],
                   conditions=[dict(condition='minecraft:survives_explosion')])
         save(DATA/'offense_armer/loot_table/blocks'/(name+'.json'),dict(type='minecraft:block',pools=[pool]))
-    for tag,values in [('mineable/pickaxe',list(NAMES)+['archive_computer','ability_developer_1']),('fences',['lab_railing'])]:
+    for tag,values in [('mineable/pickaxe',list(NAMES)+['cryo_pod','archive_computer','ability_developer_1']),('fences',['lab_railing'])]:
         save(DATA/'minecraft/tags/block'/(tag+'.json'),dict(replace=False,values=[ID+n for n in values]))
     for index,lang in enumerate(('zh_cn','en_us')):
         path=ASSETS/'lang'/(lang+'.json')

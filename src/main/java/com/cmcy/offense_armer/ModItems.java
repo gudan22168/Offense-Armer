@@ -15,6 +15,8 @@ public class ModItems {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Offense_armer.MODID);
 
+    public static final DeferredItem<BlockItem> POD = ITEMS.register("cryo_pod",
+            () -> new BlockItem(ModBlocks.POD.get(), new Item.Properties().stacksTo(8)));
     public static final DeferredItem<BlockItem> COMPUTER = ITEMS.register("archive_computer",
             () -> new BlockItem(ModBlocks.COMPUTER.get(), new Item.Properties()));
     public static final DeferredItem<BlockItem> DEVELOPER = ITEMS.register("ability_developer_1",
@@ -64,6 +66,7 @@ public class ModItems {
                     .icon(() -> new ItemStack(NITROGEN_BOTTLE.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(COMPUTER.get());
+                        output.accept(POD.get());
                         output.accept(DEVELOPER.get());
                         output.accept(MEMORY_CARD.get());
                         output.accept(MemoryCardItem.researchCopy());

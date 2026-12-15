@@ -22,8 +22,10 @@ public class Offense_armer {
         ModAttachments.ATTACHMENT_TYPES.register(modEventBus);
         MemoryCardItem.COMPONENTS.register(modEventBus);
         LabDecor.register();
+        CryoFluid.TYPES.register(modEventBus);
+        CryoFluid.FLUIDS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
-        NitrogenGrenade.TYPES.register(modEventBus);
+        LabSeat.register(modEventBus);
         ModItems.CREATIVE_MODE_TABS.register(modEventBus);
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlocks.BLOCK_ENTITIES.register(modEventBus);

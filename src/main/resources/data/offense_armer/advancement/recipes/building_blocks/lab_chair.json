@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "offense_armer:lab_wall"
+          }
+        ]
+      }
+    },
+    "known": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "offense_armer:lab_chair"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "item",
+      "known"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "offense_armer:lab_chair"
+    ]
+  }
+}

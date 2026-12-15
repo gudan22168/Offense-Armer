@@ -67,8 +67,11 @@ final class LabDecor {
     static final DeferredBlock<DoorBlock> DOOR = ModBlocks.BLOCKS.register("lab_door",
             () -> new DoorBlock(BlockSetType.COPPER, metal().noOcclusion()));
 
+    static final DeferredBlock<LabChair> CHAIR = ModBlocks.BLOCKS.register("lab_chair",
+            () -> new LabChair(metal().noOcclusion()));
+
     static final List<DeferredBlock<? extends Block>> ALL =
-            List.of(WALL, PANEL, STRIPE, BASE, VENT, RIB, RAIL, COLUMN, FLOOR, LAMP, STAIRS, SLAB, DOOR);
+            List.of(WALL, PANEL, STRIPE, BASE, VENT, RIB, RAIL, COLUMN, FLOOR, LAMP, STAIRS, SLAB, DOOR, CHAIR);
 
     static void register() {
         for (var block : ALL) {

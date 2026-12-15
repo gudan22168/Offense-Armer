@@ -23,11 +23,11 @@ loot={}
 
 
 def setb(x,y,z,name,nbt=None,**state):
-    if name.startswith('lab_') or name in ('archive_computer','ability_developer_1'):
+    if name.startswith('lab_') or name in ('archive_computer','ability_developer_1','cryo_pod','protection_core'):
         name=ID+name
     else:
         name=MC+name
-    assert 0<=x<=42 and -3<=y<=17 and 0<=z<=34,(x,y,z,name)
+    assert 0<=x<=42 and -13<=y<=17 and 0<=z<=34,(x,y,z,name)
     blocks[x,y,z]=(name,tuple(sorted((k,str(v).lower()) for k,v in state.items())),nbt)
 
 
@@ -54,21 +54,15 @@ def pair(x,y,z,face='north',name='lab_door'):
                  hinge=['left','right'][n if face=='north' else 1-n],open=False,powered=False)
 
 
-def sign(x,y,z,face,label,sub=''):
-    # Defer all sign placement until the supporting walls exist.
-    texts=['',label,sub,'']
-    encoded=[json.dumps({'text':t},ensure_ascii=False) for t in texts]
-    setb(x,y,z,'birch_wall_sign',dict(id='minecraft:sign',front_text=dict(messages=encoded,color='black')),
-         facing=face)
-
-
 def chest(x,y,z,face,kind):
     setb(x,y,z,'chest',dict(id='minecraft:chest',LootTable=ID+'chests/lab_'+kind),facing=face,type='single')
     loot[x,y,z]=kind
 
 
 def bench(x,y,z,face='south',material='birch'):
-    setb(x,y,z,material+'_stairs',facing=face)
+    # A stair's high side used to indicate the back of the seat.
+    fabric={'dark_oak':'red','birch':'ochre','oak':'ochre','quartz':'blue'}
+    setb(x,y,z,'lab_chair',facing=steps[(steps.index(face)+2)%4],fabric=fabric[material])
 
 
 def light(x,y,z,face='north'):
@@ -125,7 +119,7 @@ def shell():
             for pos in (z+2,z+7):
                 window(side,y+2,pos,side,pos+2)
             for xx in range(x+1,X,4):
-                if xx not in (dx,dx+1):setb(xx,y+4,end,'lab_wall_vent')
+                if xx not in (dx,dx+1) and not (x+2<=xx<=8 or 34<=xx<=38):setb(xx,y+4,end,'lab_wall_vent')
             window(x+2 if x==2 else 34,y+2,end,8 if x==2 else 38,end)
             pair(dx,y+1,end,'south' if z==4 else 'north')
             for xx in range(x+2,X,5):
@@ -143,19 +137,19 @@ def shell():
             light(21,y+5,z,'east')
             light(21,y+5,z+1,'east')
         for x in (3,10,15,27,33,39):
-            fill(x,y,2,x,y+5,2,'smooth_quartz')
-            fill(x,y,34,x,y+5,34,'smooth_quartz')
+            fill(x,y if y else -5,2,x,y+5,2,'smooth_quartz')
+            fill(x,y if y else -5,34,x,y+5,34,'smooth_quartz')
         for x in (0,42):
             for z in (5,14,20,30):
-                fill(x,y,z,x,y+5,z,'smooth_quartz')
+                fill(x,y if y else -5,z,x,y+5,z,'smooth_quartz')
     # Entry portal, entrance canopy, dark blue glass stair tower and clay fins.
     fill(18,1,3,24,4,3,'light_blue_stained_glass')
     fill(20,1,3,22,3,3,AIR)
     for x in (17,25):
-        fill(x,0,2,x,12,2,'cyan_terracotta')
-        fill(x,0,1,x,4,1,'smooth_quartz')
+        fill(x,-5,2,x,12,2,'cyan_terracotta')
+        fill(x,-5,1,x,4,1,'smooth_quartz')
     for x in (16,26):
-        fill(x,0,2,x,12,2,'orange_terracotta')
+        fill(x,-5,2,x,12,2,'orange_terracotta')
     fill(17,-3,1,25,0,2,'smooth_stone')
     line(17,0,0,25,0,'smooth_quartz_stairs',facing='south')
     fill(17,-3,0,25,-1,0,'stone_bricks')
@@ -163,7 +157,7 @@ def shell():
     for x in (19,21,23):setb(x,4,1,'sea_lantern')
     fill(18,5,3,24,11,3,'cyan_stained_glass')
     for x in (19,21,23):fill(x,5,3,x,11,3,DARK)
-    # A raised lab number on a terracotta signboard.
+    # Facade number in relief.
     fill(2,5,2,10,11,2,'blue_terracotta')
     for j,row in enumerate(['1110111','1010001','1010010','1010100','1110100']):
         for i,ch in enumerate(row):
@@ -202,7 +196,6 @@ def shell():
     line(17,1,5,19,6,'stripped_spruce_wood')
     line(17,2,5,19,6,'smooth_stone_slab')
     chest(18,1,7,'south','reception')
-    sign(21,4,4,'south','第七研究所','1F 生活  2F 研究')
 
 
 def living():
@@ -264,9 +257,6 @@ def living():
     setb(34,1,31,'lectern',dict(id=MC+'lectern'),facing='north')
     chest(38,1,30,'west','supplies')
     for x,z in [(3,4),(15,11),(12,32),(40,24),(16,25),(27,8)]:setb(x,4,z,'cobweb')
-    for x,z,room,sub in [(11,15,'01  放映室','SCREENING'),(28,15,'02  活动餐厅','COMMON'),
-                         (11,19,'03  生活宿舍','DORMITORY'),(28,19,'04  教室','CLASSROOM')]:
-        sign(x,2,z,'south' if z==15 else 'north',room,sub)
 
 
 def equipment():
@@ -286,25 +276,20 @@ def equipment():
         setb(x+1,10,7,'sea_lantern')
     line(3,7,12,9,12,'lab_wall_base')
     setb(6,8,12,'ability_developer_1')
-    sign(6,7,13,'south','一级开发机','封存 · 可回收')
     chest(9,8,12,'south','equipment')
-    for z in (6,9,12):setb(2,8,z,'lab_wall_vent')
-    # Cryostasis room. Eight completely empty 2x2x3 volumes with marked floor sockets.
-    for row,z in enumerate((5,10)):
-        for i,x in enumerate((28,31,34,37)):
-            line(x,6,z,x+1,z+1,'cyan_terracotta')
-            for a,b in ((x,z),(x+1,z+1)):setb(a,6,b,'prismarine_bricks')
-            setb(x+1,6,7 if row==0 else 9,'oxidized_cut_copper')
-            for a in range(x,x+2):
-                fill(a,7,z,a,9,z+1,AIR)
-    line(27,6,8,40,8,'white_terracotta')
-    for i in (28,31,34,37):
-        for z in (4,13):
-            setb(i,10,z,'sea_lantern')
-    setb(39,7,8,'lab_wall_panel')
-    setb(39,8,8,'archive_computer',facing='west')
-    sign(38,7,8,'west','黑暗五月计划','插入内存卡')
-    chest(39,7,12,'west','cryogenic')
+    fill(12,7,14,13,8,14,'lab_seal')
+    # Records office. Cabinets, desk lamps and paperwork, no archive download here.
+    line(27,6,4,40,13,'spruce_planks')
+    line(27,6,8,40,9,'light_gray_terracotta')
+    for x in (29,34):
+        for z in (6,11):
+            line(x,7,z,x+2,z,'lab_slab',type='top')
+            bench(x+1,7,z+1,'south','quartz')
+            setb(x,8,z,'lantern')
+            setb(x+2,8,z,'potted_fern' if z==11 else 'heavy_weighted_pressure_plate')
+    for x in (27,32,37):
+        fill(x,7,4,x+1,9,4,'bookshelf')
+    chest(39,7,12,'west','supplies')
     chest(27,7,9,'east','archive')
     # Observation gallery and sample preparation.
     for z in (23,29):
@@ -315,27 +300,96 @@ def equipment():
     for x in (3,7,11,15):pillar(x,6,31)
     line(4,7,26,11,26,'light_gray_carpet')
     chest(14,7,24,'west','equipment')
-    for z in range(23,30):setb(2,7,z,'lab_wall_vent')
-    # Control room. A real lever powers the indicator, but no protection events are registered.
+
+    # Amber route to the control console, visible from the return aisle.
     line(28,7,29,38,29,'lab_wall_base')
     for x in (28,31,35,38):
         setb(x,8,29,'lab_wall_panel')
         setb(x,9,29,'cyan_stained_glass')
-        bench(x,7,27,'north','dark_oak')
+        bench(x,7,27,'north','quartz')
     for x in (28,38):pillar(x,6,31)
     fill(29,8,32,37,10,32,'black_concrete')
     for x in (30,32,34,36):setb(x,9,32,'cyan_concrete')
-    setb(33,8,29,'redstone_lamp',lit=False)
-    setb(33,8,28,'lever',face='wall',facing='north',powered=False)
-    sign(33,7,28,'north','主控室  /  07','照明测试')
+    setb(33,8,29,'protection_core',dict(id=ID+'protection_core'),facing='north')
+    setb(33,9,29,'orange_stained_glass')
+    line(25,6,18,29,18,'orange_terracotta')
+    line(29,6,19,29,26,'orange_terracotta')
+    line(30,6,26,33,26,'orange_terracotta')
+    line(33,6,27,33,28,'orange_terracotta')
     chest(39,7,22,'west','equipment')
-    for x,z,room,sub in [(11,15,'05  开发室','DEVELOPMENT'),(28,15,'06  冷冻休眠区','CRYOSTASIS'),
-                         (11,19,'07  观察室','OBSERVATION'),(28,19,'08  主控室','CONTROL')]:
-        sign(x,8,z,'south' if z==15 else 'north',room,sub)
     for x,z in [(8,12),(14,31),(39,25),(37,5),(6,8)]:
         setb(x,11,z,'cobweb')
     for x in (18,24):
         setb(x,7,7,'potted_fern')
+
+
+def underground():
+    # Three-block-wide descent behind the public stairs. The threshold is below grade.
+    fill(5,-13,4,37,-1,22,'stone_bricks')
+    fill(6,-11,5,36,-2,21,AIR)
+    fill(19,-7,22,23,-1,30,'stone_bricks')
+    fill(20,-5,22,22,-1,29,AIR)
+    for i in range(6):
+        z=29-i
+        fill(20,-i,z,22,0,z,AIR)
+        line(20,-i,z,22,z,'lab_stairs',facing='south')
+        if i<5:line(20,-1-i,z,22,z,'smooth_stone')
+        for x in (19,23):setb(x,1,z,'lab_railing',north=i<5,south=i>0)
+    line(20,-6,23,22,23,'lab_wall')
+    line(20,-6,22,22,22,'lab_wall')
+    fill(20,-5,22,22,-3,22,'lab_seal')
+    fill(20,-2,22,22,-1,22,'lab_wall')
+    for x in (19,23):
+        setb(x,1,30,'sea_lantern')
+        setb(x,2,30,'orange_stained_glass')
+
+    # Silver wall panels, high vents and an upper, orange-railed inspection gallery.
+    for x in range(6,37):
+        for z in range(5,22):
+            floor(x,-12,z)
+            setb(x,-1,z,'lab_wall')
+            if z<=7 or z>=19 or x<=8 or x>=34:setb(x,-6,z,'lab_wall')
+    for x in range(5,38):
+        for z in range(4,23):
+            if x not in (5,37) and z not in (4,22):continue
+            if z==22 and 20<=x<=22:continue
+            for y in range(-11,-1):
+                mat={-11:'base',-9:'stripe',-5:'base',-4:'stripe'}.get(y,'panel' if y in (-10,-3) else '')
+                if y in (-10,-2) and (x+z)%5==0:mat='vent'
+                setb(x,y,z,'lab_wall'+('_'+mat if mat else ''))
+    for z in (7,19):
+        for x in range(8,35):
+            if z==19 and x in (20,21,22):continue
+            setb(x,-5,z,'lab_railing',east=x!=34,west=x!=8)
+    for x in (8,34):
+        for z in range(8,19):setb(x,-5,z,'lab_railing',north=True,south=True)
+    # A second flight descends from the gallery to the chamber.
+    for i in range(6):
+        z=18-i
+        line(20,-6-i,z,22,z,'lab_stairs',facing='south')
+        if i<5:fill(20,-11,z,22,-7-i,z,'lab_wall_base')
+        for x in (19,23):
+            fill(x,-11,z,x,-6-i,z,'lab_wall')
+            setb(x,-5-i,z,'lab_railing',north=True,south=True)
+    for x in (11,31):
+        for z in (9,17):
+            for y in range(-11,-1):
+                setb(x,y,z,'lab_column',up=y!=-2,down=y!=-11)
+    for x in (8,14,20,26,32):
+        for z in (6,11,15,20):
+            light(x,-2,z)
+            light(x+1,-2,z)
+    for x in (13,17,25,29):
+        for z,side in [(9,'south'),(17,'north')]:
+            line(x-1,-12,z,x+1,z,'cyan_terracotta')
+            for k in range(3):
+                tag=dict(id=ID+'cryo_pod',Energy=8000,Liquid=2000) if not k else None
+                setb(x,-11+k,z,'cryo_pod',tag,facing=side,part=k)
+    line(7,-11,11,7,14,'lab_wall_panel')
+    setb(7,-10,12,'archive_computer',dict(id=ID+'archive_computer',Prewired=1),facing='east')
+    chest(7,-10,14,'east','cryogenic')
+    for x in (10,15,20,25,30,35):
+        for y in range(-11,-6):setb(x,y,5,'lab_wall_rib',facing='south')
 
 
 def nbt(value):
@@ -357,6 +411,18 @@ def structure():
     shell()
     living()
     equipment()
+    underground()
+    assert not any('sign' in v[0] or v[0].endswith('_stairs') and v[0] not in (ID+'lab_stairs',MC+'smooth_quartz_stairs') for v in blocks.values())
+    assert len([k for k,v in blocks.items() if v[0]==ID+'cryo_pod' and v[2]])==8
+    # Template-local, non-air cells only. No protection for the surrounding terrain.
+    mask=bytearray((43*30*35+7)//8)
+    for (x,y,z),(name,_,_) in blocks.items():
+        if name==MC+AIR:continue
+        i=((y+13)*35+z)*43+x
+        mask[i//8]|=1<<(i%8)
+    import base64
+    (R/'structure').mkdir(exist_ok=True)
+    (R/'structure/lab_cells.txt').write_text(base64.b64encode(mask).decode()+'\n',encoding='ascii',newline='\n')
     states={}
     palette=[]
     cells=[]
@@ -366,10 +432,10 @@ def structure():
             row={'Name':block}
             if props:row['Properties']=dict(props)
             palette.append(row)
-        entry=dict(pos=[x,y+3,z],state=states[block,props])
+        entry=dict(pos=[x,y+13,z],state=states[block,props])
         if extra:entry['nbt']=extra
         cells.append(entry)
-    content=dict(DataVersion=3955,size=[43,20,35],palette=palette,blocks=cells,entities=[])
+    content=dict(DataVersion=3955,size=[43,30,35],palette=palette,blocks=cells,entities=[])
     (R/'structure').mkdir(exist_ok=True)
     (R/'structure/abandoned_lab.nbt').write_bytes(gzip.compress(nbt(content),mtime=0))
     print('Lab:',len(cells),'blocks,',len(palette),'states,',len(loot),'chests')
@@ -381,7 +447,7 @@ def structure():
          dict(replace=False,values=[MC+s for s in ['plains','sunflower_plains','savanna','snowy_plains']]))
     save(R/'worldgen/structure/abandoned_lab.json',dict(type=MC+'jigsaw',biomes='#'+ID+'has_structure/abandoned_lab',
          step='surface_structures',spawn_overrides={},terrain_adaptation='beard_thin',start_pool=pool,size=1,
-         start_height=dict(absolute=-2),project_start_to_heightmap='WORLD_SURFACE_WG',max_distance_from_center=64,
+         start_height=dict(absolute=-12),project_start_to_heightmap='WORLD_SURFACE_WG',max_distance_from_center=64,
          use_expansion_hack=False,liquid_settings='ignore_waterlogging'))
     save(R/'worldgen/structure_set/abandoned_lab.json',dict(structures=[dict(structure=LAB,weight=1)],
          placement=dict(type=MC+'random_spread',spacing=36,separation=14,salt=672094113)))

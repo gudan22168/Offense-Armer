@@ -12,6 +12,8 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 public class ModCapabilities {
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlocks.POD_BE.get(), (tank, side) -> tank.power());
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlocks.POD_BE.get(), (tank, side) -> tank.liquid);
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlocks.NITROGEN_GENERATOR_BE.get(),

@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,fabric=red": {
+      "model": "offense_armer:block/lab_chair_red"
+    },
+    "facing=east,fabric=red": {
+      "model": "offense_armer:block/lab_chair_red",
+      "y": 90
+    },
+    "facing=south,fabric=red": {
+      "model": "offense_armer:block/lab_chair_red",
+      "y": 180
+    },
+    "facing=west,fabric=red": {
+      "model": "offense_armer:block/lab_chair_red",
+      "y": 270
+    },
+    "facing=north,fabric=ochre": {
+      "model": "offense_armer:block/lab_chair_ochre"
+    },
+    "facing=east,fabric=ochre": {
+      "model": "offense_armer:block/lab_chair_ochre",
+      "y": 90
+    },
+    "facing=south,fabric=ochre": {
+      "model": "offense_armer:block/lab_chair_ochre",
+      "y": 180
+    },
+    "facing=west,fabric=ochre": {
+      "model": "offense_armer:block/lab_chair_ochre",
+      "y": 270
+    },
+    "facing=north,fabric=blue": {
+      "model": "offense_armer:block/lab_chair_blue"
+    },
+    "facing=east,fabric=blue": {
+      "model": "offense_armer:block/lab_chair_blue",
+      "y": 90
+    },
+    "facing=south,fabric=blue": {
+      "model": "offense_armer:block/lab_chair_blue",
+      "y": 180
+    },
+    "facing=west,fabric=blue": {
+      "model": "offense_armer:block/lab_chair_blue",
+      "y": 270
+    }
+  }
+}

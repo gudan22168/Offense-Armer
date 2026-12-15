@@ -72,6 +72,7 @@ public class PowerLinkerItem extends Item {
     /** 多方块机器（如制氮机）主方块不在点击位置时，解析到真正带方块实体/能量能力的那一格。 */
     private static BlockPos resolveTarget(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
+        if (state.is(ModBlocks.POD.get())) return pos.below(state.getValue(CryoPod.PART));
         if (state.getBlock() instanceof NitrogenGeneratorBlock
                 && state.hasProperty(NitrogenGeneratorBlock.PART)
                 && state.hasProperty(NitrogenGeneratorBlock.FACING)) {

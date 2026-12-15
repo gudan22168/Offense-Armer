@@ -22,7 +22,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public final class ArchiveComputerBlock extends HorizontalDirectionalBlock {
+public final class ArchiveComputerBlock extends HorizontalDirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
+    @Override public PodLinks newBlockEntity(BlockPos p, BlockState s) { return new PodLinks(p,s); }
+
     private static final MapCodec<ArchiveComputerBlock> CODEC = simpleCodec(ArchiveComputerBlock::new);
     private static final VoxelShape STAND = Shapes.or(box(2, 0, 3, 14, 2, 13), box(6, 2, 6, 10, 9, 10));
     private static final VoxelShape WIDE = Shapes.or(STAND, box(0, 7, 5, 16, 16, 10), box(1, 4, 0, 15, 6, 7));
@@ -69,7 +71,7 @@ public final class ArchiveComputerBlock extends HorizontalDirectionalBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player.getOffhandItem().is(ModItems.MEMORY_CARD.get())) return InteractionResult.PASS;
-        if (!level.isClientSide()) player.displayClientMessage(Component.translatable("message.offense_armer.insert_card"), true);
+        if (!level.isClientSide() && !player.isSpectator()) LabConsole.open(player,pos,false);
         return InteractionResult.sidedSuccess(level.isClientSide());
     }
 }

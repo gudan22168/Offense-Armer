@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "offense_armer:lab_chair",
     "offense_armer:lab_stairs",
     "offense_armer:lab_slab",
     "offense_armer:lab_door",
@@ -14,6 +15,7 @@
     "offense_armer:lab_column",
     "offense_armer:lab_floor",
     "offense_armer:lab_ceiling_light",
+    "offense_armer:cryo_pod",
     "offense_armer:archive_computer",
     "offense_armer:ability_developer_1"
   ]

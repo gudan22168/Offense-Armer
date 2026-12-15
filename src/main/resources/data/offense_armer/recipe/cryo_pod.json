@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WCW",
+    "SGS",
+    "WRW"
+  ],
+  "key": {
+    "W": {
+      "item": "offense_armer:lab_wall"
+    },
+    "C": {
+      "item": "offense_armer:lab_ceiling_light"
+    },
+    "S": {
+      "item": "offense_armer:lab_column"
+    },
+    "G": {
+      "item": "minecraft:green_stained_glass"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "id": "offense_armer:cryo_pod"
+  }
+}

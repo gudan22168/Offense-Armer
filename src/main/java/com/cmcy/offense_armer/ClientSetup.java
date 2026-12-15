@@ -52,6 +52,7 @@ public class ClientSetup {
 
     @SubscribeEvent
     public static void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.LAB.get(), LabScreen::new);
         event.register(ModMenus.TERMINAL.get(), TerminalScreen::new);
         event.register(ModMenus.NITROGEN_GENERATOR.get(), NitrogenGeneratorScreen::new);
         event.register(ModMenus.GEOTHERMAL_PLANT.get(), GeothermalPlantScreen::new);
@@ -65,7 +66,18 @@ public class ClientSetup {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(LabSeat.TYPE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerBlockEntityRenderer(ModBlocks.POD_BE.get(), HatchRenderer::new);
         event.registerEntityRenderer(NitrogenGrenade.TYPE.get(), ThrownItemRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void fluid(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        event.registerFluidType(new net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions() {
+            @Override public int getTintColor() { return 0xffb3f6ff; }
+            @Override public ResourceLocation getStillTexture() { return ResourceLocation.withDefaultNamespace("block/water_still"); }
+            @Override public ResourceLocation getFlowingTexture() { return ResourceLocation.withDefaultNamespace("block/water_flow"); }
+        }, CryoFluid.TYPE);
     }
 
     @SubscribeEvent

@@ -85,16 +85,16 @@ public class LaboratoryTests {
         t.succeed();
     }
 
-    // 模板含 3 层地基，GameTest 的结构方块再占 1 层。
+    // 模板含 13 格地下空间，GameTest 的结构方块再占 1 层。
     private static BlockPos lab(int x, int y, int z) {
-        return new BlockPos(x, y + 4, z);
+        return new BlockPos(x, y + 14, z);
     }
 
     @GameTest(template = "abandoned_lab", timeoutTicks = 100)
     public static void exploreLab(GameTestHelper t) {
         t.runAtTickTime(4, () -> {
             t.assertBlockPresent(ModBlocks.DEVELOPER.get(), lab(6,8,12));
-            t.assertBlockPresent(ModBlocks.COMPUTER.get(), lab(39,8,8));
+            t.assertBlockPresent(ModBlocks.COMPUTER.get(), lab(7,-10,12));
             t.assertBlockPresent(LabDecor.STAIRS.get(), lab(21,6,26));
             t.assertBlockPresent(Blocks.WHITE_CONCRETE, lab(8,3,4));
             t.assertBlockPresent(Blocks.LIGHT_BLUE_BED, lab(12,1,22));
@@ -110,19 +110,66 @@ public class LaboratoryTests {
             t.assertBlockPresent(LabDecor.DOOR.get(), door.above());
             t.useBlock(door);
             t.assertTrue(t.getBlockState(door.above()).getValue(BlockStateProperties.OPEN), "Door did not swing");
-            t.useBlock(lab(33,8,28));
-            t.assertTrue(t.getBlockState(lab(33,8,29)).getValue(BlockStateProperties.LIT), "Control lamp");
-            for (int x : new int[]{28,31,34,37}) {
-                for (int z : new int[]{5,10}) {
-                    for (var pos : BlockPos.betweenClosed(lab(x,7,z),lab(x+1,9,z+1))) {
-                        t.assertTrue(t.getBlockState(pos).isAir(), "Occupied cryostasis bay " + pos);
-                    }
-                }
+            t.assertBlockPresent(LabDecor.CHAIR.get(),lab(5,1,7));
+            t.assertBlockPresent(LabDecor.CHAIR.get(),lab(30,7,7));
+            t.assertBlockPresent(Blocks.SMOOTH_QUARTZ,lab(0,-4,14));
+            var core=lab(33,8,29);
+            var world=t.getLevel();
+            var anchor=t.absolutePos(core);
+            var locks=LabProtection.get(world);
+            t.assertBlockPresent(ModBlocks.CORE.get(),core);
+            t.assertBlockPresent(ModBlocks.SEAL.get(),lab(13,7,14));
+            t.assertBlockPresent(ModBlocks.SEAL.get(),lab(20,-4,22));
+            var wall=t.absolutePos(lab(1,3,12));
+            t.assertTrue(locks.protects(wall) && !locks.protects(t.absolutePos(lab(21,1,17))),"Template protection");
+            var saved=locks.save(new net.minecraft.nbt.CompoundTag(),world.registryAccess());
+            t.assertTrue(LabProtection.read(saved,world.registryAccess()).protects(wall),"Lost lock on reload");
+            var op=new FakePlayer(world,new GameProfile(UUID.randomUUID(),"Engineer"));
+            op.moveTo(Vec3.atBottomCenterOf(anchor.north(2)));
+            var event=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(
+                    world,wall,world.getBlockState(wall),op);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+            t.assertTrue(event.isCanceled(),"Break event bypass");
+            var menu=new LabConsole(1,op.getInventory(),anchor,true);
+            var rival=new LabConsole(2,op.getInventory(),anchor,true);
+            int board=menu.value(0);
+            t.assertTrue(board!=0 && !menu.clickMenuButton(op,17),"Invalid puzzle action");
+            menu.clickMenuButton(op,1);
+            menu.clickMenuButton(op,16);
+            t.assertTrue(menu.value(0)==board,"Reset failed");
+            int solution=0;
+            for (int mask=1; mask<=65535; mask++) {
+                if (Integer.bitCount(mask)!=4) continue;
+                int bits=board;
+                for (int i=0;i<16;i++) if ((mask&(1<<i))!=0) bits^=LabConsole.cross(i);
+                if (bits==0) {solution=mask; break;}
             }
-            var chest = (ChestBlockEntity)t.getBlockEntity(lab(39,7,12));
+            t.assertTrue(solution!=0,"Unsolvable puzzle");
+            for (int i=0;i<16;i++) if ((solution&(1<<i))!=0) menu.clickMenuButton(op,i);
+            t.assertTrue(world.isEmptyBlock(anchor) && !locks.protects(wall) && !rival.stillValid(op),"Stale lock");
+            t.assertBlockPresent(Blocks.AIR,lab(13,7,14));
+            t.assertBlockPresent(Blocks.AIR,lab(20,-4,22));
+            var panel=(PodLinks)t.getBlockEntity(lab(7,-10,12));
+            t.assertTrue(panel.size()==8,"Facility wiring");
+            for (int i=0;i<8;i++) {
+                var tank=panel.get(i);
+                t.assertTrue(tank!=null && tank.liquid.getFluidAmount()==2000 && tank.power().getEnergyStored()==8000,
+                        "Unpowered or disconnected pod "+i);
+            }
+            var consolePos=t.absolutePos(lab(7,-10,12));
+            op.moveTo(Vec3.atBottomCenterOf(consolePos.east(2).below()));
+            var control=new LabConsole(3,op.getInventory(),consolePos,false);
+            var first=panel.get(0);
+            var pig=t.spawn(net.minecraft.world.entity.EntityType.PIG,lab(13,-11,10));
+            t.assertTrue(first.enter(pig),"Entry");
+            t.assertTrue(control.clickMenuButton(op,3) && first.timer==200,"Computer did not set timer");
+            t.assertTrue(control.clickMenuButton(op,7),"Thaw command");
+            first.tick();
+            t.assertTrue(!pig.isPassenger() && pig.hasEffect(FreezingEffect.FREEZING),"Computer did not release");
+            var chest = (ChestBlockEntity)t.getBlockEntity(lab(7,-10,14));
             t.assertTrue(chest.getLootTable() != null && chest.getLootTable().location().equals(id("chests/lab_cryogenic")),
                     "Missing cryogenic loot");
-            var computer = lab(39,8,8);
+            var computer = lab(7,-10,12);
             for (int i = 0; i < 2; i++) {
                 var player = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "LabReader" + i));
                 var stack = new ItemStack(ModItems.MEMORY_CARD.get());
@@ -135,6 +182,102 @@ public class LaboratoryTests {
             }
             t.succeed();
         });
+    }
+
+    private static CryoTank placePod(GameTestHelper t, BlockPos p) {
+        var level=t.getLevel();
+        var st=ModBlocks.POD.get().defaultBlockState();
+        t.setBlock(p,st);
+        ModBlocks.POD.get().setPlacedBy(level,t.absolutePos(p),st,null,ItemStack.EMPTY);
+        return (CryoTank)t.getBlockEntity(p);
+    }
+
+    @GameTest(template = "test_empty",timeoutTicks=60)
+    public static void cryoCapture(GameTestHelper t) {
+        var p=new BlockPos(1,1,1);
+        var tank=placePod(t,p);
+        var animal=t.spawn(net.minecraft.world.entity.EntityType.PIG,p.relative(tank.getBlockState().getValue(CryoPod.FACING)));
+        animal.setNoAi(true);
+        animal.setNoGravity(true);
+        tank.power().receiveEnergy(500,false);
+        tank.fillBottle();
+        t.runAtTickTime(9,() -> {
+            t.assertTrue(tank.occupant()==animal,"Automatic capture failed");
+            t.getLevel().destroyBlock(t.absolutePos(p).above(),false);
+            t.assertTrue(animal.isAlive() && !animal.isPassenger() && animal.isNoAi(),"Demolition or AI restore failed");
+            t.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void cryoPowerCut(GameTestHelper t) {
+        var p=new BlockPos(1,1,1);
+        var tank=placePod(t,p);
+        var animal=t.spawn(net.minecraft.world.entity.EntityType.PIG,p.south());
+        tank.power().receiveEnergy(2,false);
+        tank.fillBottle();
+        t.assertTrue(tank.enter(animal),"Entry denied");
+        tank.tick();
+        tank.tick();
+        t.assertTrue(!animal.isPassenger() && tank.cooldown>0 && tank.integrity==100,"Power loss did not release");
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void cryoEmergencyExit(GameTestHelper t) {
+        var p=new BlockPos(1,1,1);
+        var tank=placePod(t,p);
+        var user=t.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        user.moveTo(Vec3.atBottomCenterOf(t.absolutePos(p.south())));
+        tank.power().receiveEnergy(500,false);
+        tank.fillBottle();
+        t.assertTrue(tank.enter(user),"Player entry");
+        tank.schedule(300);
+        user.stopRiding();
+        t.assertTrue(!user.isPassenger() && tank.timer==-1 && tank.cooldown>0,"Player exit blocked");
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void cryoCoolantLoss(GameTestHelper t) {
+        var p=new BlockPos(1,1,1);
+        var tank=placePod(t,p);
+        var mob=t.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,p.south());
+        tank.power().receiveEnergy(500,false);
+        tank.fillBottle();
+        t.assertTrue(tank.enter(mob),"Initial cooling failed");
+        tank.liquid.drain(250,net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        for (int i=0;i<20;i++) tank.tick();
+        t.assertTrue(tank.integrity==95,"Hostile not damaging dry tank");
+        tank.fillBottle();
+        for (int i=0;i<20;i++) tank.tick();
+        t.assertTrue(tank.integrity==95 && tank.liquid.getFluidAmount()==249,"Refill failed");
+        tank.release(false);
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void cryoCycle(GameTestHelper t) {
+        var level=t.getLevel();
+        var p=new BlockPos(1,1,1);
+        var abs=t.absolutePos(p);
+        var tank=placePod(t,p);
+        var cow=t.spawn(net.minecraft.world.entity.EntityType.COW,p.south());
+        cow.setNoAi(false);
+        t.assertTrue(!tank.enter(cow),"Unpowered pod accepted passenger");
+        var energy=level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK,abs,null);
+        var fluid=level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,abs,null);
+        t.assertTrue(energy!=null && fluid!=null && energy.receiveEnergy(500,false)==500,"Missing capabilities");
+        t.assertTrue(!fluid.isFluidValid(0,new net.neoforged.neoforge.fluids.FluidStack(
+                net.minecraft.world.level.material.Fluids.WATER,250)),"Water accepted");
+        t.assertTrue(tank.fillBottle() && tank.enter(cow) && cow.isNoAi() && cow.isPassenger(),"Entry");
+        tank.schedule(1);
+        for (int i=0;i<20;i++) tank.tick();
+        t.assertTrue(!cow.isPassenger() && !cow.isNoAi() && cow.hasEffect(FreezingEffect.FREEZING)
+                && !tank.enter(cow),"Thaw failed");
+        level.destroyBlock(abs.above(),false);
+        t.assertTrue(level.isEmptyBlock(abs) && level.isEmptyBlock(abs.above(2)),"Orphan pod");
+        t.succeed();
     }
 
     @GameTest(template = "test_empty")

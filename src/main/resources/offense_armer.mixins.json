@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "com.cmcy.offense_armer.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": ["LabFireMixin"],
   "client": [
     "BurstRendererMixin",
     "BurstModelMixin"
