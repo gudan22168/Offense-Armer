@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "offense_armer:block/lab_ceiling_light"
+    },
+    "facing=east": {
+      "model": "offense_armer:block/lab_ceiling_light",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "offense_armer:block/lab_ceiling_light",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "offense_armer:block/lab_ceiling_light",
+      "y": 270
+    }
+  }
+}

@@ -6,7 +6,7 @@
       "conditions": {
         "items": [
           {
-            "items": "minecraft:glass_bottle"
+            "items": "offense_armer:nitrogen_bottle"
           }
         ]
       }

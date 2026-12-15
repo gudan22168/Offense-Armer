@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#skin",
+    "skin": "offense_armer:block/lab_wall_base"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,16,16],"faces":{"north":{"texture":"#skin","uv":[0,0,16,16],"cullface":"north"},"east":{"texture":"#skin","uv":[0,0,16,16],"cullface":"east"},"south":{"texture":"#skin","uv":[0,0,16,16],"cullface":"south"},"west":{"texture":"#skin","uv":[0,0,16,16],"cullface":"west"},"up":{"texture":"#skin","uv":[0,0,16,16],"cullface":"up"},"down":{"texture":"#skin","uv":[0,0,16,16],"cullface":"down"}}}
+  ]
+}

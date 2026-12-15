@@ -12,12 +12,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 
 /**
- * 液氮瓶：手动补充氮气的基础来源（初始阶段的主要获取方式）。
+ * 氮气瓶仅用于装甲补气，低温液氮另用独立物品。
  */
-public class LiquidNitrogenBottle extends Item {
+public class NitrogenBottle extends Item {
     public static final float FILL_AMOUNT = 30f;
 
-    public LiquidNitrogenBottle(Properties properties) {
+    public NitrogenBottle(Properties properties) {
         super(properties);
     }
 

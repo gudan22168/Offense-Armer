@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "up=false,down=false": {
+      "model": "offense_armer:block/lab_column_00"
+    },
+    "up=false,down=true": {
+      "model": "offense_armer:block/lab_column_01"
+    },
+    "up=true,down=false": {
+      "model": "offense_armer:block/lab_column_10"
+    },
+    "up=true,down=true": {
+      "model": "offense_armer:block/lab_column_11"
+    }
+  }
+}

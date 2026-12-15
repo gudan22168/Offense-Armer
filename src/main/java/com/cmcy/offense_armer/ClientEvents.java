@@ -29,7 +29,11 @@ public class ClientEvents {
             return;
         }
         String tip;
-        if (stack.is(ModItems.GEOTHERMAL_PLANT.get())) {
+        if (stack.is(ModItems.NITROGEN_BOTTLE.get())) {
+            tip = "gas";
+        } else if (stack.is(ModItems.LIQUID_NITROGEN_BOTTLE.get())) {
+            tip = "liquid";
+        } else if (stack.is(ModItems.GEOTHERMAL_PLANT.get())) {
             tip = "plant";
         } else if (stack.is(ModItems.NITROGEN_GENERATOR.get())) {
             tip = "generator";

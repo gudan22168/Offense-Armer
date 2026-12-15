@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 public class NitrogenGeneratorScreen extends AbstractContainerScreen<NitrogenGeneratorMenu> {
-    private final ItemStack bottle = new ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get());
+    private final ItemStack bottle = new ItemStack(ModItems.NITROGEN_BOTTLE.get());
 
     public NitrogenGeneratorScreen(NitrogenGeneratorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);

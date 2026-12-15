@@ -17,8 +17,11 @@ public class ModItems {
 
     public static final DeferredItem<Item> MEMORY_CARD = ITEMS.register("memory_card", MemoryCardItem::new);
 
+    public static final DeferredItem<Item> NITROGEN_BOTTLE = ITEMS.register("nitrogen_bottle",
+            () -> new NitrogenBottle(new Item.Properties().stacksTo(16)));
+
     public static final DeferredItem<Item> LIQUID_NITROGEN_BOTTLE = ITEMS.register("liquid_nitrogen_bottle",
-            () -> new LiquidNitrogenBottle(new Item.Properties().stacksTo(16)));
+            () -> new Item(new Item.Properties().stacksTo(16)));
 
     public static final DeferredItem<Item> NITROGEN_GRENADE = ITEMS.register("nitrogen_grenade",
             () -> new NitrogenGrenadeItem(new Item.Properties().stacksTo(16)));
@@ -53,10 +56,11 @@ public class ModItems {
             "offense_armer",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.offense_armer"))
-                    .icon(() -> new ItemStack(LIQUID_NITROGEN_BOTTLE.get()))
+                    .icon(() -> new ItemStack(NITROGEN_BOTTLE.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(MEMORY_CARD.get());
                         output.accept(MemoryCardItem.researchCopy());
+                        output.accept(NITROGEN_BOTTLE.get());
                         output.accept(LIQUID_NITROGEN_BOTTLE.get());
                         output.accept(NITROGEN_GRENADE.get());
                         output.accept(ABILITY_POTION_1.get());

@@ -13,6 +13,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -20,6 +21,9 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.tags.BlockTags;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -107,6 +111,8 @@ public class IndustryTests {
     public static void survivalRecipes(GameTestHelper test) {
         craft(test, ModItems.MEMORY_CARD.get(), Items.IRON_NUGGET, Items.COPPER_INGOT, Items.AIR,
                 Items.PAPER, Items.REDSTONE, Items.AIR, Items.AIR, Items.AIR, Items.AIR);
+        craft(test, ModItems.LIQUID_NITROGEN_BOTTLE.get(), ModItems.NITROGEN_BOTTLE.get(), Items.ICE, Items.AIR,
+                Items.AIR, Items.AIR, Items.AIR, Items.AIR, Items.AIR, Items.AIR);
         craft(test, ModItems.NITROGEN_GRENADE.get(), Items.GUNPOWDER, Items.AIR, Items.AIR,
                 Items.AIR, Items.AIR, Items.AIR, Items.AIR, Items.AIR, ModItems.LIQUID_NITROGEN_BOTTLE.get());
         var iron = Items.IRON_INGOT;
@@ -149,7 +155,7 @@ public class IndustryTests {
             test.assertTrue(previous >= 600 && generator.getAir() > 0, "Production did not start: " + previous);
             test.useBlock(GENERATOR, user);
             test.assertTrue(user.getMainHandItem().getCount() == 1 && user.getInventory().contains(
-                    new ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get())), "Bottle exchange failed");
+                    new ItemStack(ModItems.NITROGEN_BOTTLE.get())), "Bottle exchange failed");
             test.assertTrue(generator.getNitrogen() == previous - 600, "Incorrect amount bottled");
             test.succeed();
         });
@@ -292,7 +298,7 @@ public class IndustryTests {
         var user = new FakePlayer(test.getLevel(), new GameProfile(UUID.randomUUID(), "BottleTest"));
         var ability = user.getData(ModAttachments.NITROGEN_ABILITY.get());
         ability.setLevel(1);
-        var stack = new ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get());
+        var stack = new ItemStack(ModItems.NITROGEN_BOTTLE.get());
         user.setItemInHand(InteractionHand.MAIN_HAND, stack);
         var result = stack.use(test.getLevel(), user, InteractionHand.MAIN_HAND);
         test.assertTrue(result.getObject().is(Items.GLASS_BOTTLE) && ability.getNitrogen() == 30,
@@ -323,6 +329,107 @@ public class IndustryTests {
             test.setBlock(GENERATOR, Blocks.STONE);
             test.assertTrue(router.distribute(level, station.getBlockPos(), List.of(pos), 100) == 0,
                     "Non-device accepted power");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void gasAndLiquidAreDistinct(GameTestHelper test) {
+        var player = new FakePlayer(test.getLevel(), new GameProfile(UUID.randomUUID(), "NitrogenTest"));
+        var ability = player.getData(ModAttachments.NITROGEN_ABILITY.get());
+        ability.setLevel(1);
+        var liquid = new ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, liquid);
+        liquid.use(test.getLevel(), player, InteractionHand.MAIN_HAND);
+        test.assertTrue(ability.getNitrogen() == 0 && liquid.getCount() == 1, "Liquid refilled gas reserve");
+        var gas = new ItemStack(ModItems.NITROGEN_BOTTLE.get());
+        var input = CraftingInput.of(2, 1, List.of(gas, new ItemStack(Items.GUNPOWDER)));
+        var level = test.getLevel();
+        test.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).isEmpty(),
+                "Gas accepted by liquid-only recipe");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void labFittings(GameTestHelper test) {
+        var level = test.getLevel();
+        var p = test.absolutePos(GENERATOR);
+        var lamp = LabDecor.LAMP.get().defaultBlockState();
+        test.assertTrue(!lamp.canSurvive(level, p), "Unsupported ceiling light");
+        test.setBlock(GENERATOR.above(), LabDecor.WALL.get());
+        test.assertTrue(lamp.canSurvive(level, p), "Cannot mount light to metal wall");
+        test.setBlock(GENERATOR, lamp);
+        test.assertTrue(lamp.getLightEmission(level, p) == 15, "Ceiling lamp output");
+        var ns = lamp.getShape(level, p).bounds();
+        var ew = lamp.setValue(HorizontalDirectionalBlock.FACING, Direction.WEST).getShape(level, p).bounds();
+        test.assertTrue(ns.getXsize() == 1 && ns.getZsize() == 0.5 && ew.getXsize() == 0.5
+                && ew.getZsize() == 1 && ns.minY == 13.0 / 16, "Fixture orientation");
+        test.setBlock(GENERATOR.above(), Blocks.AIR);
+        test.assertBlockPresent(Blocks.AIR, GENERATOR);
+        var rib = LabDecor.RIB.get().defaultBlockState().getShape(level, p).bounds();
+        test.assertTrue(rib.getXsize() == 0.25 && rib.maxZ == 1, "Wall rib is not flush");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void labConnections(GameTestHelper test) {
+        var level = test.getLevel();
+        var p = test.absolutePos(GENERATOR);
+        var column = LabDecor.COLUMN.get();
+        test.setBlock(GENERATOR, column);
+        test.setBlock(GENERATOR.above(), column);
+        test.setBlock(GENERATOR.below(), column);
+        var mid = level.getBlockState(p);
+        test.assertTrue(mid.getValue(LabDecor.Column.UP) && mid.getValue(LabDecor.Column.DOWN),
+                "Middle of pillar has extra caps");
+        test.setBlock(GENERATOR.above(), Blocks.AIR);
+        test.assertTrue(!level.getBlockState(p).getValue(LabDecor.Column.UP), "Pillar failed to recap");
+        test.setBlock(PLANT, LabDecor.RAIL.get());
+        test.setBlock(PLANT.east(), LabDecor.RAIL.get());
+        test.setBlock(PLANT.north(), LabDecor.WALL.get());
+        var railing = level.getBlockState(test.absolutePos(PLANT));
+        test.assertTrue(railing.getValue(BlockStateProperties.EAST) && railing.getValue(BlockStateProperties.NORTH),
+                "Railing did not form a corner");
+        test.setBlock(PLANT.east(), Blocks.AIR);
+        test.assertTrue(!level.getBlockState(test.absolutePos(PLANT)).getValue(BlockStateProperties.EAST),
+                "Railing did not disconnect");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void labCatalog(GameTestHelper test) {
+        var floor = LabDecor.FLOOR.get();
+        var origin = new BlockPos(-2, 0, -2);
+        var corners = new java.util.HashSet<Direction>();
+        for (int x = 0; x < 2; x++) {
+            for (int z = 0; z < 2; z++) {
+                var part = origin.offset(x, 0, z);
+                test.assertTrue(floor.at(part) == floor.at(part.offset(2, 0, 2)), "Floor seam at origin");
+                corners.add(floor.at(part).getValue(HorizontalDirectionalBlock.FACING));
+            }
+        }
+        test.assertTrue(corners.size() == 4, "Missing tile quarter");
+        for (var entry : LabDecor.ALL) {
+            test.assertTrue(entry.get().asItem() != Items.AIR && entry.get().defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE),
+                    "Missing item or pickaxe tag " + entry.getId());
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void separateDecorTab(GameTestHelper test) {
+        var level = test.getLevel();
+        var context = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), true, level.registryAccess());
+        var key = ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "lab_decor");
+        var decor = BuiltInRegistries.CREATIVE_MODE_TAB.get(key);
+        var main = ModItems.TAB.get();
+        test.assertTrue(decor != null && decor != main, "Missing laboratory tab");
+        decor.buildContents(context);
+        main.buildContents(context);
+        for (var block : LabDecor.ALL) {
+            test.assertTrue(decor.getDisplayItems().stream().filter(s -> s.is(block.get().asItem())).count() == 1
+                    && main.getDisplayItems().stream().noneMatch(s -> s.is(block.get().asItem())),
+                    "Decor item absent, duplicated or in the equipment tab: " + block.getId());
         }
         test.succeed();
     }

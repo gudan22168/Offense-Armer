@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "minecraft:glass_bottle" },
+    { "item": "offense_armer:nitrogen_bottle" },
     { "item": "minecraft:ice" }
   ],
   "result": {

@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "offense_armer:lab_wall",
+    "offense_armer:lab_wall_panel",
+    "offense_armer:lab_wall_stripe",
+    "offense_armer:lab_wall_base",
+    "offense_armer:lab_wall_vent",
+    "offense_armer:lab_wall_rib",
+    "offense_armer:lab_railing",
+    "offense_armer:lab_column",
+    "offense_armer:lab_floor",
+    "offense_armer:lab_ceiling_light"
+  ]
+}

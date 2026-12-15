@@ -23,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * 制氮机方块实体：空气压缩、分子筛分离、液氮装瓶，站在附近自动回氮。
+ * 制氮机方块实体：空气压缩、分子筛分离、氮气装瓶，站在附近自动回氮。
  */
 public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuProvider {
     public static final int MAX_ENERGY = 10000;
@@ -37,7 +37,7 @@ public class NitrogenGeneratorBlockEntity extends BlockEntity implements MenuPro
     static final int AIR_PER_CYCLE = 100;
     static final int OUTPUT_PER_CYCLE = 50;
     static final int UNITS_PER_POINT = 20;
-    static final int BOTTLE_COST = (int) (LiquidNitrogenBottle.FILL_AMOUNT * UNITS_PER_POINT);
+    static final int BOTTLE_COST = (int) (NitrogenBottle.FILL_AMOUNT * UNITS_PER_POINT);
 
     enum Status {
         MISSING_SIEVE, FULL, BLOCKED, NO_POWER, COMPRESSING, SEPARATING, RUNNING

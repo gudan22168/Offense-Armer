@@ -126,7 +126,7 @@ public class NitrogenGeneratorBlock extends Block implements EntityBlock {
                 && level.getBlockEntity(machine) instanceof NitrogenGeneratorBlockEntity generator) {
             if (generator.fillBottle()) {
                 player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player,
-                        new ItemStack(ModItems.LIQUID_NITROGEN_BOTTLE.get())));
+                        new ItemStack(ModItems.NITROGEN_BOTTLE.get())));
             } else {
                 player.displayClientMessage(Component.translatable("message.offense_armer.need_nitrogen",
                         NitrogenGeneratorBlockEntity.BOTTLE_COST), true);

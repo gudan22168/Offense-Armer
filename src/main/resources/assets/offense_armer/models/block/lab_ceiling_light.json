@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#skin",
+    "skin": "offense_armer:block/lab_metal"
+  },
+  "elements": [
+    {"from":[0,15,4],"to":[16,16,12],"faces":{"north":{"texture":"#skin","uv":[0,0,4,4]},"east":{"texture":"#skin","uv":[0,0,4,4]},"south":{"texture":"#skin","uv":[0,0,4,4]},"west":{"texture":"#skin","uv":[0,0,4,4]},"up":{"texture":"#skin","uv":[0,0,4,4]},"down":{"texture":"#skin","uv":[4,0,8,4]}}},
+    {"from":[0,13.75,4.5],"to":[16,15,11.5],"faces":{"north":{"texture":"#skin","uv":[12,0,16,4]},"east":{"texture":"#skin","uv":[12,0,16,4]},"south":{"texture":"#skin","uv":[12,0,16,4]},"west":{"texture":"#skin","uv":[12,0,16,4]},"up":{"texture":"#skin","uv":[12,0,16,4]},"down":{"texture":"#skin","uv":[12,4,16,8]}}},
+    {"from":[1,13.25,5],"to":[15,13.75,11],"faces":{"north":{"texture":"#skin","uv":[12,12,16,16]},"east":{"texture":"#skin","uv":[12,12,16,16]},"south":{"texture":"#skin","uv":[12,12,16,16]},"west":{"texture":"#skin","uv":[12,12,16,16]},"up":{"texture":"#skin","uv":[12,12,16,16]},"down":{"texture":"#skin","uv":[4,12,8,16],"neoforge_data":{"block_light":15,"ambient_occlusion":false}}}},
+    {"from":[1,13,5.5],"to":[15,13.25,7.5],"faces":{"north":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"east":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"south":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"west":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"down":{"texture":"#skin","uv":[8,12,12,16],"neoforge_data":{"block_light":15,"ambient_occlusion":false}}}},
+    {"from":[1,13,8.5],"to":[15,13.25,10.5],"faces":{"north":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"east":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"south":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"west":{"texture":"#skin","uv":[0,12,4,16],"neoforge_data":{"block_light":11,"ambient_occlusion":false}},"down":{"texture":"#skin","uv":[8,12,12,16],"neoforge_data":{"block_light":15,"ambient_occlusion":false}}}},
+    {"from":[0,13,4.5],"to":[1,13.75,11.5],"faces":{"north":{"texture":"#skin","uv":[0,0,4,4]},"east":{"texture":"#skin","uv":[0,0,4,4]},"south":{"texture":"#skin","uv":[0,0,4,4]},"west":{"texture":"#skin","uv":[0,0,4,4]},"up":{"texture":"#skin","uv":[0,0,4,4]},"down":{"texture":"#skin","uv":[8,0,12,4]}}},
+    {"from":[15,13,4.5],"to":[16,13.75,11.5],"faces":{"north":{"texture":"#skin","uv":[0,0,4,4]},"east":{"texture":"#skin","uv":[0,0,4,4]},"south":{"texture":"#skin","uv":[0,0,4,4]},"west":{"texture":"#skin","uv":[0,0,4,4]},"up":{"texture":"#skin","uv":[0,0,4,4]},"down":{"texture":"#skin","uv":[8,0,12,4]}}}
+  ]
+}
