@@ -1,0 +1,21 @@
+{
+  "result": {
+    "id": "offense_armer:lab_wall",
+    "count": 16
+  },
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " I ",
+    "ICI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_nugget"
+    },
+    "C": {
+      "item": "minecraft:calcite"
+    }
+  }
+}

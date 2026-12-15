@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/door_top_right",
+  "textures": {
+    "top": "offense_armer:block/lab_door_top",
+    "bottom": "offense_armer:block/lab_door_bottom"
+  },
+  "render_type": "minecraft:cutout"
+}

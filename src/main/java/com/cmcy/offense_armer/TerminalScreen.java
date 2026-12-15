@@ -21,6 +21,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
 
     public TerminalScreen(TerminalMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+        tab = menu.startInArchive ? 2 : 0;
         imageWidth = 264;
         imageHeight = 192;
     }

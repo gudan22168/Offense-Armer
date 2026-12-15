@@ -17,6 +17,10 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -56,8 +60,15 @@ final class LabDecor {
     static final DeferredBlock<Lamp> LAMP = ModBlocks.BLOCKS.register("lab_ceiling_light",
             () -> new Lamp(metal().noOcclusion().lightLevel(state -> 15)));
 
+    static final DeferredBlock<StairBlock> STAIRS = ModBlocks.BLOCKS.register("lab_stairs",
+            () -> new StairBlock(WALL.get().defaultBlockState(), metal()));
+    static final DeferredBlock<SlabBlock> SLAB = ModBlocks.BLOCKS.register("lab_slab",
+            () -> new SlabBlock(metal()));
+    static final DeferredBlock<DoorBlock> DOOR = ModBlocks.BLOCKS.register("lab_door",
+            () -> new DoorBlock(BlockSetType.COPPER, metal().noOcclusion()));
+
     static final List<DeferredBlock<? extends Block>> ALL =
-            List.of(WALL, PANEL, STRIPE, BASE, VENT, RIB, RAIL, COLUMN, FLOOR, LAMP);
+            List.of(WALL, PANEL, STRIPE, BASE, VENT, RIB, RAIL, COLUMN, FLOOR, LAMP, STAIRS, SLAB, DOOR);
 
     static void register() {
         for (var block : ALL) {

@@ -124,7 +124,7 @@
   "terminal.offense_armer.task.cushion": "Prevent 3+ fall damage",
   "terminal.offense_armer.task.flight": "Fly 48 blocks",
   "terminal.offense_armer.locked": "File 01  /  Unread",
-  "terminal.offense_armer.locked_text": "Open this tab with a research card. Read files stay with you when you change cards. A sample card is available in the creative tab.",
+  "terminal.offense_armer.locked_text": "Use a blank memory card on a computer in the upstairs cryostasis room. Read files remain with you.",
   "terminal.offense_armer.may": "File 01  /  Dark May Project",
   "terminal.offense_armer.may_text": "Research abstract · The project sought to transfer a high-level esper's thinking patterns to other subjects. This file follows the defensive response of Nitrogen Armor.",
   "terminal.offense_armer.guide.0": "01  /  Controls",
@@ -156,5 +156,14 @@
   "block.offense_armer.lab_railing": "Laboratory Metal Railing",
   "block.offense_armer.lab_column": "Technology Pillar",
   "block.offense_armer.lab_floor": "Large Laboratory Floor Tile",
-  "block.offense_armer.lab_ceiling_light": "Laboratory Ceiling Light"
+  "block.offense_armer.lab_ceiling_light": "Laboratory Ceiling Light",
+  "block.offense_armer.archive_computer": "Laboratory Archive Computer",
+  "block.offense_armer.ability_developer_1": "Ability Developer I (Sealed)",
+  "message.offense_armer.downloaded": "Dark May Project data copied to memory card",
+  "message.offense_armer.insert_card": "Use a memory card to access the Dark May Project.",
+  "tooltip.offense_armer.guide.computer": "Use a memory card to copy the research archive.",
+  "tooltip.offense_armer.guide.developer": "Recovered equipment. Powered development is not yet available.",
+  "block.offense_armer.lab_stairs": "Laboratory Metal Stairs",
+  "block.offense_armer.lab_slab": "Laboratory Metal Slab",
+  "block.offense_armer.lab_door": "Laboratory Metal Door"
 }

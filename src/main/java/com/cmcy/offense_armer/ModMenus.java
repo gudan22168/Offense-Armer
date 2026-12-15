@@ -12,7 +12,7 @@ public class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<TerminalMenu>> TERMINAL =
             MENUS.register("terminal", () -> IMenuTypeExtension.create((id, inventory, extra) ->
-                    new TerminalMenu(id, inventory, null)));
+                    new TerminalMenu(id, inventory, null, extra != null && extra.isReadable() && extra.readBoolean())));
 
     public static final DeferredHolder<MenuType<?>, MenuType<NitrogenGeneratorMenu>> NITROGEN_GENERATOR =
             MENUS.register("nitrogen_generator", () -> IMenuTypeExtension.create(NitrogenGeneratorMenu::new));

@@ -124,7 +124,7 @@
   "terminal.offense_armer.task.cushion": "气垫抵消至少 3 点摔伤",
   "terminal.offense_armer.task.flight": "累计飞行 48 格",
   "terminal.offense_armer.locked": "档案 01  /  未读取",
-  "terminal.offense_armer.locked_text": "请插入存有研究数据的内存卡，在此阅读档案。阅读后记录会保留在个人档案中。本轮可在创造物品栏试用预写卡。",
+  "terminal.offense_armer.locked_text": "在实验楼二层休眠区，用空白内存卡右键档案电脑。读取后，换卡也能查阅个人记录。",
   "terminal.offense_armer.may": "档案 01  /  黑暗五月计划",
   "terminal.offense_armer.may_text": "研究摘要 · 实验人员试图把高阶能力者的思维模式移植到其他实验体，以改变他们处理能力演算的方式。氮气装甲的防御反应是本终端收录的研究案例。",
   "terminal.offense_armer.guide.0": "01  /  能力操作",
@@ -156,5 +156,14 @@
   "block.offense_armer.lab_railing": "实验室金属栏杆",
   "block.offense_armer.lab_column": "科技立柱",
   "block.offense_armer.lab_floor": "实验室地板 · 大号地砖",
-  "block.offense_armer.lab_ceiling_light": "实验室吸顶灯"
+  "block.offense_armer.lab_ceiling_light": "实验室吸顶灯",
+  "block.offense_armer.archive_computer": "实验室档案电脑",
+  "block.offense_armer.ability_developer_1": "一级能力开发机（封存）",
+  "message.offense_armer.downloaded": "已写入内存卡 · 黑暗五月计划",
+  "message.offense_armer.insert_card": "手持内存卡右键读取黑暗五月计划",
+  "tooltip.offense_armer.guide.computer": "手持内存卡读取研究档案，可重复下载。",
+  "tooltip.offense_armer.guide.developer": "开发室回收设备 · 可搬运，暂未开放通电开发",
+  "block.offense_armer.lab_stairs": "实验室金属墙楼梯",
+  "block.offense_armer.lab_slab": "实验室金属墙台阶",
+  "block.offense_armer.lab_door": "实验室金属门"
 }

@@ -1,0 +1,10 @@
+{
+  "result": {
+    "id": "offense_armer:lab_stairs",
+    "count": 1
+  },
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "offense_armer:lab_wall"
+  }
+}

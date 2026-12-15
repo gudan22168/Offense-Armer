@@ -6,6 +6,9 @@ from build_machines import ASSETS, png
 
 DATA = ASSETS.parents[1] / 'data'
 NAMES = {
+    'lab_stairs': ('实验室金属墙楼梯', 'Laboratory Metal Stairs'),
+    'lab_slab': ('实验室金属墙台阶', 'Laboratory Metal Slab'),
+    'lab_door': ('实验室金属门', 'Laboratory Metal Door'),
     'lab_wall': ('实验室金属墙', 'Laboratory Metal Wall'),
     'lab_wall_panel': ('实验室金属墙 · 检修板', 'Laboratory Access Panel'),
     'lab_wall_stripe': ('实验室金属墙 · 蓝色腰线', 'Blue-Banded Laboratory Wall'),
@@ -288,10 +291,11 @@ def gas_bottle():
 
 def resources():
     for name in NAMES:
+        if name in ('lab_door','lab_slab','lab_stairs'): continue
         pool=dict(rolls=1,entries=[dict(type='minecraft:item',name=ID+name)],
                   conditions=[dict(condition='minecraft:survives_explosion')])
         save(DATA/'offense_armer/loot_table/blocks'/(name+'.json'),dict(type='minecraft:block',pools=[pool]))
-    for tag,values in [('mineable/pickaxe',list(NAMES)),('fences',['lab_railing'])]:
+    for tag,values in [('mineable/pickaxe',list(NAMES)+['archive_computer','ability_developer_1']),('fences',['lab_railing'])]:
         save(DATA/'minecraft/tags/block'/(tag+'.json'),dict(replace=False,values=[ID+n for n in values]))
     for index,lang in enumerate(('zh_cn','en_us')):
         path=ASSETS/'lang'/(lang+'.json')

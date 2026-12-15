@@ -1,0 +1,18 @@
+{
+  "result": {
+    "id": "offense_armer:lab_door",
+    "count": 3
+  },
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WW",
+    "WW",
+    "WW"
+  ],
+  "key": {
+    "W": {
+      "item": "offense_armer:lab_wall"
+    }
+  }
+}

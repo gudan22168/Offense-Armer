@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "top": "offense_armer:block/lab_wall",
+    "bottom": "offense_armer:block/lab_wall",
+    "side": "offense_armer:block/lab_wall"
+  }
+}

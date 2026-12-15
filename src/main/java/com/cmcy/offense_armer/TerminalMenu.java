@@ -16,9 +16,15 @@ public final class TerminalMenu extends AbstractContainerMenu {
     private final Player viewer;
     private final InteractionHand hand;
     private final ItemStack card;
+    final boolean startInArchive;
 
     TerminalMenu(int id, Inventory inventory, InteractionHand hand) {
+        this(id, inventory, hand, false);
+    }
+
+    TerminalMenu(int id, Inventory inventory, InteractionHand hand, boolean archive) {
         super(ModMenus.TERMINAL.get(), id);
+        startInArchive = archive;
         this.viewer = inventory.player;
         this.hand = hand;
         card = hand == null ? ItemStack.EMPTY : viewer.getItemInHand(hand);

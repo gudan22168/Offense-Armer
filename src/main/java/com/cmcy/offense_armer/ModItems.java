@@ -15,6 +15,11 @@ public class ModItems {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Offense_armer.MODID);
 
+    public static final DeferredItem<BlockItem> COMPUTER = ITEMS.register("archive_computer",
+            () -> new BlockItem(ModBlocks.COMPUTER.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> DEVELOPER = ITEMS.register("ability_developer_1",
+            () -> new BlockItem(ModBlocks.DEVELOPER.get(), new Item.Properties().stacksTo(1)));
+
     public static final DeferredItem<Item> MEMORY_CARD = ITEMS.register("memory_card", MemoryCardItem::new);
 
     public static final DeferredItem<Item> NITROGEN_BOTTLE = ITEMS.register("nitrogen_bottle",
@@ -58,6 +63,8 @@ public class ModItems {
                     .title(Component.translatable("itemGroup.offense_armer"))
                     .icon(() -> new ItemStack(NITROGEN_BOTTLE.get()))
                     .displayItems((parameters, output) -> {
+                        output.accept(COMPUTER.get());
+                        output.accept(DEVELOPER.get());
                         output.accept(MEMORY_CARD.get());
                         output.accept(MemoryCardItem.researchCopy());
                         output.accept(NITROGEN_BOTTLE.get());

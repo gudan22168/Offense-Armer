@@ -29,7 +29,11 @@ public class ClientEvents {
             return;
         }
         String tip;
-        if (stack.is(ModItems.NITROGEN_BOTTLE.get())) {
+        if (stack.is(ModItems.DEVELOPER.get())) {
+            tip = "developer";
+        } else if (stack.is(ModItems.COMPUTER.get())) {
+            tip = "computer";
+        } else if (stack.is(ModItems.NITROGEN_BOTTLE.get())) {
             tip = "gas";
         } else if (stack.is(ModItems.LIQUID_NITROGEN_BOTTLE.get())) {
             tip = "liquid";

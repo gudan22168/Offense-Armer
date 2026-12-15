@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "offense_armer:block/archive_computer"
+    },
+    "facing=east": {
+      "model": "offense_armer:block/archive_computer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "offense_armer:block/archive_computer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "offense_armer:block/archive_computer",
+      "y": 270
+    }
+  }
+}

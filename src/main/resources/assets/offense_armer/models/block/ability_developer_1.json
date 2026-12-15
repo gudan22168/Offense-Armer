@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "offense_armer:block/ability_developer_1"
+  }
+}
