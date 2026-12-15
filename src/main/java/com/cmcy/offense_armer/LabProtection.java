@@ -26,6 +26,15 @@ public final class LabProtection extends SavedData {
         } catch (IOException e) { throw new IllegalStateException(e); }
     }
 
+    // Scan up from the bottom of the same template mask used by the protection core.
+    // The foundation must start below the lowest part, even under projecting trim.
+    static int supportDepth(int x,int z) {
+        if (x<0 || z<0 || x>=43 || z>=35) return 0;
+        for (int y=0;y<=LaboratoryStructure.GRADE;y++)
+            if (CELLS.get((y*35+z)*43+x)) return LaboratoryStructure.GRADE-y+1;
+        return 0;
+    }
+
     record Site(BlockPos origin, Direction face) {
         BlockPos at(int x, int y, int z) {
             return origin.relative(face.getClockWise(), x-33).relative(face, 29-z).above(y-8);

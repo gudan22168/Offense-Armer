@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#skin",
+    "skin": "offense_armer:block/lab_metal"
+  },
+  "elements": [
+    {"from":[6.65,6.29,-10.606601717798213],"to":[9.35,7.71,10.606601717798213],"faces":{"north":{"texture":"#skin","uv":[4,8,8,12]},"east":{"texture":"#skin","uv":[4,8,8,12]},"south":{"texture":"#skin","uv":[4,8,8,12]},"west":{"texture":"#skin","uv":[4,8,8,12]},"up":{"texture":"#skin","uv":[4,8,8,12]},"down":{"texture":"#skin","uv":[8,8,12,12]}},"rotation":{"origin":[8,7,0],"axis":"x","angle":-45}},
+    {"from":[7.54,2.61,-10.606601717798213],"to":[8.46,3.39,10.606601717798213],"faces":{"north":{"texture":"#skin","uv":[0,8,4,12]},"east":{"texture":"#skin","uv":[0,8,4,12]},"south":{"texture":"#skin","uv":[0,8,4,12]},"west":{"texture":"#skin","uv":[0,8,4,12]},"up":{"texture":"#skin","uv":[0,8,4,12]},"down":{"texture":"#skin","uv":[8,8,12,12]}},"rotation":{"origin":[8,3,0],"axis":"x","angle":-45}}
+  ]
+}

@@ -76,12 +76,81 @@ public class LaboratoryTests {
         var set = registry.registryOrThrow(Registries.STRUCTURE_SET).get(key);
         t.assertTrue(structure != null && set != null && !set.structures().isEmpty(), "Missing worldgen");
         var source = l.getChunkSource();
-        var gen = source.getGenerator();
+        // The standard four-layer GameTest world cannot hold a 13-block basement.
+        var settings = new net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings(
+                java.util.Optional.empty(),l.getBiome(BlockPos.ZERO),List.of());
+        settings.getLayersInfo().add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(80,Blocks.STONE));
+        settings.updateLayers();
+        var gen = new net.minecraft.world.level.levelgen.FlatLevelSource(settings);
         var start = structure.generate(registry, gen, gen.getBiomeSource(), source.randomState(),
                 l.getStructureManager(), l.getSeed(), new ChunkPos(0, 0), 0, l, biome -> true);
         t.assertTrue(start.isValid() && start.getPieces().size() == 1, "Jigsaw returned no building");
-        var bounds = start.getPieces().getFirst().getBoundingBox();
+        var piece = (net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece)start.getPieces().getFirst();
+        var bounds = piece.getBoundingBox();
+        t.assertTrue(piece.getGroundLevelDelta()==13 && bounds.minY()+13==l.getMinBuildHeight()+80,"Basement used as grade");
         t.assertTrue(bounds.getXSpan() * bounds.getZSpan() == 43 * 35, "Bad footprint");
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void labTerrain(GameTestHelper t) {
+        t.assertTrue(LabProtection.supportDepth(17,1)==6 && LabProtection.supportDepth(16,2)==6
+                && LabProtection.supportDepth(6,0)==2 && LabProtection.supportDepth(7,9)==14,"Foundation outline");
+        int[] heights=new int[25];
+        Arrays.fill(heights,72);
+        heights[0]=69;
+        heights[24]=74;
+        t.assertTrue(LaboratoryStructure.grade(heights)==72,"Uneven ground shifted the entire building");
+        heights[12]=59;
+        t.assertTrue(LaboratoryStructure.grade(heights)==Integer.MIN_VALUE,"Deep ravine accepted");
+        heights[12]=72;
+        heights[2]=69;
+        t.assertTrue(LaboratoryStructure.grade(heights)==Integer.MIN_VALUE,"Suspended main entrance");
+        var level=t.getLevel();
+        var ground=t.absolutePos(new BlockPos(1,0,1));
+        level.setBlockAndUpdate(ground,Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(ground.above(),Blocks.WATER.defaultBlockState());
+        level.setBlockAndUpdate(ground.above(2),Blocks.AIR.defaultBlockState());
+        LaboratoryStructure.support(level,ground.above(6),2,15);
+        t.assertTrue(level.getBlockState(ground.above()).is(Blocks.STONE)
+                && level.getBlockState(ground.above(2)).is(Blocks.STONE),"Foundation suspended over water");
+        level.setBlockAndUpdate(ground.above(),Blocks.AIR.defaultBlockState());
+        LaboratoryStructure.support(level,ground.above(12),7,9);
+        t.assertTrue(level.isEmptyBlock(ground.above()),"Backfill invaded cryostasis room");
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void railTransitions(GameTestHelper t) {
+        var p=new BlockPos(1,1,1);
+        var upper=p.south().above();
+        var rail=LabDecor.RAIL.get().defaultBlockState();
+        t.setBlock(upper.below(),LabDecor.WALL.get());
+        t.setBlock(upper,rail);
+        t.setBlock(p,rail);
+        var joined=t.getBlockState(upper);
+        t.assertTrue(joined.getValue(LabRail.SLOPE)==LabRail.Slope.NORTH,"No downhill handrail");
+        t.assertTrue(joined.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90)
+                .getValue(LabRail.SLOPE)==LabRail.Slope.EAST,"Handrail orientation");
+        t.setBlock(p,Blocks.AIR);
+        t.assertTrue(t.getBlockState(upper).getValue(LabRail.SLOPE)==LabRail.Slope.FLAT,"Orphan span");
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void labDrySites(GameTestHelper t) {
+        var l=t.getLevel();
+        var registry=l.registryAccess();
+        var lab=registry.registryOrThrow(Registries.STRUCTURE).get(id("abandoned_lab"));
+        var settings=new net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings(
+                java.util.Optional.empty(),l.getBiome(BlockPos.ZERO),List.of());
+        settings.getLayersInfo().add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(80,Blocks.STONE));
+        settings.getLayersInfo().add(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(2,Blocks.WATER));
+        settings.updateLayers();
+        var water=new net.minecraft.world.level.levelgen.FlatLevelSource(settings);
+        var start=lab.generate(registry,water,water.getBiomeSource(),l.getChunkSource().randomState(),
+                l.getStructureManager(),l.getSeed(),new ChunkPos(0,0),0,l,b -> true);
+        t.assertTrue(!start.isValid(),"Lake should reject the site");
         t.succeed();
     }
 
@@ -113,6 +182,25 @@ public class LaboratoryTests {
             t.assertBlockPresent(LabDecor.CHAIR.get(),lab(5,1,7));
             t.assertBlockPresent(LabDecor.CHAIR.get(),lab(30,7,7));
             t.assertBlockPresent(Blocks.SMOOTH_QUARTZ,lab(0,-4,14));
+            for (int x : new int[]{8,34}) {
+                for (int z : new int[]{7,19}) {
+                    var corner=t.getBlockState(lab(x,-5,z));
+                    t.assertTrue(corner.getValue(x==8 ? BlockStateProperties.EAST : BlockStateProperties.WEST)
+                            && corner.getValue(z==7 ? BlockStateProperties.SOUTH : BlockStateProperties.NORTH),"Open gallery corner");
+                }
+            }
+            for (int x : new int[]{19,23}) {
+                var landing=t.getBlockState(lab(x,-5,19));
+                t.assertTrue(landing.getValue(BlockStateProperties.NORTH) &&
+                        !landing.getValue(x==19 ? BlockStateProperties.EAST : BlockStateProperties.WEST),"Rail across stair mouth");
+                for (int i=0;i<5;i++) {
+                    t.assertTrue(t.getBlockState(lab(x,-5-i,18-i)).getValue(LabRail.SLOPE)==LabRail.Slope.NORTH,"Broken stair handrail");
+                }
+            }
+            int lights=0;
+            for (int x=6;x<=36;x++) for (int z=5;z<=21;z++)
+                if (t.getBlockState(lab(x,-7,z)).is(LabDecor.LAMP.get())) lights++;
+            t.assertTrue(lights==36,"Missing underside lamps");
             var core=lab(33,8,29);
             var world=t.getLevel();
             var anchor=t.absolutePos(core);

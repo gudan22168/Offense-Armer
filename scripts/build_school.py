@@ -360,7 +360,8 @@ def underground():
     for z in (7,19):
         for x in range(8,35):
             if z==19 and x in (20,21,22):continue
-            setb(x,-5,z,'lab_railing',east=x!=34,west=x!=8)
+            setb(x,-5,z,'lab_railing',east=x not in (19,34),west=x not in (8,23),
+                 north=z==19 and x in (8,19,23,34),south=z==7 and x in (8,34))
     for x in (8,34):
         for z in range(8,19):setb(x,-5,z,'lab_railing',north=True,south=True)
     # A second flight descends from the gallery to the chamber.
@@ -370,7 +371,7 @@ def underground():
         if i<5:fill(20,-11,z,22,-7-i,z,'lab_wall_base')
         for x in (19,23):
             fill(x,-11,z,x,-6-i,z,'lab_wall')
-            setb(x,-5-i,z,'lab_railing',north=True,south=True)
+            setb(x,-5-i,z,'lab_railing',slope='north' if i<5 else 'flat',south=i==0)
     for x in (11,31):
         for z in (9,17):
             for y in range(-11,-1):
@@ -379,6 +380,15 @@ def underground():
         for z in (6,11,15,20):
             light(x,-2,z)
             light(x+1,-2,z)
+    # The mezzanine casts a solid shadow over the lower perimeter.
+    for z in (6,20):
+        for x in (9,14,19,24,29,33):
+            light(x,-7,z)
+            light(x+1,-7,z)
+    for x in (7,35):
+        for z in (9,13,17):
+            light(x,-7,z,'east')
+            light(x,-7,z+1,'east')
     for x in (13,17,25,29):
         for z,side in [(9,'south'),(17,'north')]:
             line(x-1,-12,z,x+1,z,'cyan_terracotta')
@@ -445,12 +455,10 @@ def structure():
                                             projection='rigid',processors=MC+'empty'))]))
     save(R/'tags/worldgen/biome/has_structure/abandoned_lab.json',
          dict(replace=False,values=[MC+s for s in ['plains','sunflower_plains','savanna','snowy_plains']]))
-    save(R/'worldgen/structure/abandoned_lab.json',dict(type=MC+'jigsaw',biomes='#'+ID+'has_structure/abandoned_lab',
-         step='surface_structures',spawn_overrides={},terrain_adaptation='beard_thin',start_pool=pool,size=1,
-         start_height=dict(absolute=-12),project_start_to_heightmap='WORLD_SURFACE_WG',max_distance_from_center=64,
-         use_expansion_hack=False,liquid_settings='ignore_waterlogging'))
+    save(R/'worldgen/structure/abandoned_lab.json',dict(type=ID+'laboratory',biomes='#'+ID+'has_structure/abandoned_lab',
+         step='surface_structures',spawn_overrides={},terrain_adaptation='beard_thin'))
     save(R/'worldgen/structure_set/abandoned_lab.json',dict(structures=[dict(structure=LAB,weight=1)],
-         placement=dict(type=MC+'random_spread',spacing=36,separation=14,salt=672094113)))
+         placement=dict(type=MC+'random_spread',spacing=20,separation=9,salt=672094113)))
 
 
 def treasures():

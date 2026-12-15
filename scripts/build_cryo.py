@@ -91,6 +91,21 @@ def control():
     state('protection_core',dict(variants={'facing='+d:variant('protection_core',i*90) for i,d in enumerate(FACES[:4])}))
 
 
+def check_faces(elements):
+    # A coplanar overlap of two outward faces causes depth flicker in Minecraft.
+    planes={}
+    for b in elements:
+        for i,d in enumerate(FACES):
+            if d not in b['faces']:continue
+            axis=(2,0,2,0,1,1)[i]
+            plane=b['to' if d in ('up','east','south') else 'from'][axis]
+            others=planes.setdefault((d,round(plane,5)),[])
+            for a in others:
+                assert any(a['to'][j]<=b['from'][j]+1e-6 or b['to'][j]<=a['from'][j]+1e-6
+                           for j in range(3) if j!=axis), (d,a['from'],b['from'])
+            others.append(b)
+
+
 def pod():
     green=dict(aqua='18ce91',lamp='61f7aa',core='bbffcc',teal='269769',blue='14524a')
     atlas('cryo_enamel',green)
@@ -100,71 +115,56 @@ def pod():
     item=[]
     for part in range(3):
         for lit in [True,False]:
+            # Non-overlapping pieces. Rings replace the frame at seams instead of sitting on it.
             e=[]
-            box(e,(1,0,13),(15,16,16),'iron',north='blue')
-            box(e,(4,0,12.5),(12,16,13),'shadow',north='teal')
-            for x in (0,14):
-                box(e,(x,0,2),(x+2,16,15),'zinc',north='pearl')
-                box(e,(x+.25,0,1.25),(x+1.75,16,2),'shadow')
-                box(e,(x+.625,0,1),(x+1.375,16,1.25),'aqua')
-                for z in (5,11):
-                    edge=2 if x==0 else 13.8
-                    box(e,(edge,1,z),(edge+.2,15,z+1),'iron',east='trim',west='trim')
-                box(e,(x,0,1),(x+2,1.5,15),'iron')
+            base=3 if part==0 else 0
+            top=7 if part==2 else 16
+            box(e,(0,base,13),(16,top,16),'iron',north='blue')
+            box(e,(4,base,12.5),(12,top,13),'shadow',north='teal')
             for x in (2,12.5):
-                box(e,(x,0,11.5),(x+1.5,16,13),'blue',north='lamp')
+                box(e,(x,base,11.5),(x+1.5,top,13),'blue',north='lamp')
             for y in (4,11):
-                box(e,(5,y,12),(11,y+.5,12.5),'teal',north='aqua')
+                if y<top:box(e,(5,y,12),(11,y+.5,12.5),'teal',north='aqua')
             if part==0:
                 box(e,(0,0,0),(16,2,16),'ink')
-                box(e,(1,2,1),(15,3,14),'silver',up='teal')
-                for i in range(4):
-                    box(e,(3+2*i,.5,0),(4.5+2*i,1.5,.5),'shadow',north='lamp' if lit else 'amber')
-                box(e,(12,.35,0),(14,1.65,.5),'shadow',north='core' if lit else 'rail')
+                box(e,(1,2,1),(15,3,15),'silver',up='teal')
+                for x in (3,5,7,9,12):
+                    box(e,(x,.5,-.4),(x+1.5,1.5,0),'shadow',north='lamp' if lit else 'amber')
             if part==2:
-                box(e,(1,7,2),(15,13,14),'iron',down='lamp')
-                box(e,(0,9,0),(16,14,15),'pearl')
+                box(e,(0,7,1),(16,9,16),'iron',down='lamp')
+                box(e,(0,9,0),(16,14,16),'pearl')
                 box(e,(1,14,1),(15,15.5,15),'zinc')
-                box(e,(3,10,0),(13,13,1),'ink')
-                for x in range(4,12,2):box(e,(x,10.75,0),(x+1.5,12.25,.5),'core')
-                for x in (1,13):box(e,(x,7,0),(x+2,10,2),'shadow')
+                box(e,(3,10,-.3),(13,13,0),'ink')
+                for x in range(4,12,2):box(e,(x,10.75,-.55),(x+1.5,12.25,-.3),'core')
+                for x in (0,13):box(e,(x,7,0),(x+3,9,1),'shadow')
             name='cryo_pod_'+str(part)+('' if lit else '_off')
-            for obj in e:
-                for key in ('from','to'):obj[key]=list(obj[key])
-            # Pull end caps clear of side trim and inset the control displays.
-            if part==0:
-                for a in e[-5:]:
-                    a['from'][2]=.05
-                    a['to'][2]=.55
-                e[-7]['from'][2]=.6
-            if part==2:
-                e[-9]['from'][2]=1.1
-                e[-7]['from'][2]=.55
-            # Flush doors set between front runners and the rear coolant lines.
-            for a in e:
-                if a['from'][0]==0 and a['to'][0]==2 and a['from'][2]==2:a['from'][0]=.55
-                if a['from'][0]==14 and a['to'][0]==16 and a['from'][2]==2:a['to'][0]=15.45
             for flip in (False,True):
-                def side(y,z,Y,Z,mat,start=.12,end=.56):
-                    x,X=(16-end,16-start) if flip else (start,end)
-                    box(e,(x,y,z),(X,Y,Z),mat)
-                side(1.6,3,15.9,12.95,'shadow',.35,.58)
-                side(1.7,3.1,15.8,3.9,'pearl',.02,.38)
-                side(1.7,11.7,15.8,12.5,'zinc',.02,.38)
-                side(2,4.2,15.6,10,'silver',.11,.38)
-                side(1.7,10.4,15.8,11.15,'aqua',.05,.38)
+                def side(x,y,z,X,Y,Z,mat,**faces):
+                    if flip:x,X=16-X,16-x
+                    box(e,(x,y,z),(X,Y,Z),mat,**faces)
+                bottom=base if part==0 else 1.5
+                if part!=0:side(0,0,.75,2,1.5,13,'iron')
+                side(.65,bottom,2,2,top,13,'zinc',north='pearl')
+                side(.25,bottom,1.25,1.75,top,2,'shadow')
+                side(.625,bottom,1,1.375,top,1.25,'aqua')
+                for z in (5,10):
+                    side(2,bottom+.5,z,2.25,top-.5,z+1,'iron')
+                side(.45,bottom,3,.65,top,12.95,'shadow')
+                side(.10,bottom+.2,3.1,.45,top-.2,3.9,'pearl')
+                side(.10,bottom+.2,11.7,.45,top-.2,12.5,'zinc')
+                side(.25,bottom+.45,4.2,.45,top-.45,10,'silver')
+                side(.1,bottom+.2,10.4,.45,top-.2,11.15,'aqua')
                 if part==1:
-                    side(4,4.6,14.2,9.55,'iron',.06,.14)
-                    for i in range(5):side(5+i*1.7,5.1,5.8+i*1.7,9,'ink',0,.15)
-                elif part==0:
-                    side(5,4.8,6.4,9.6,'rail',0,.13)
-                    side(7,4.8,8,9.6,'ink',0,.13)
+                    side(.125,4,4.6,.25,14.2,9.55,'iron')
+                    for i in range(5):side(0,5+i*1.7,5.1,.125,5.8+i*1.7,9,'ink')
                 else:
-                    side(3,4.7,5.4,9.5,'ink',0,.13)
-                    side(6,4.7,6.8,9.5,'teal',0,.13)
+                    y=bottom+1
+                    side(0,y,4.8,.25,y+1.4,9.6,'rail' if part==0 else 'ink')
+                    side(0,y+2,4.8,.25,y+2.75,9.6,'ink' if part==0 else 'teal')
             if not lit:
                 for a in e:
                     for face in a['faces'].values():face.pop('neoforge_data',None)
+            check_faces(e)
             model(name,e,'cryo_enamel' if lit else 'cryo_dark')
             if lit:
                 for a in e:
@@ -176,12 +176,14 @@ def pod():
                 suffix=',lit='+str(lit).lower()
                 variants[f'facing={d},part={part}'+suffix]=variant(name,i*90)
     state('cryo_pod',dict(variants=variants))
+    check_faces(item)
     model('cryo_pod',item,'cryo_enamel',True)
     e=[]
-    box(e,(2,0,.65),(14,16,.9),'teal')
-    for x in (1.7,13.3):box(e,(x,0,.25),(x+1,16,1),'silver')
-    for y in (0,15):box(e,(2,y,0),(14,y+1,1),'iron',north='zinc')
+    box(e,(2.7,1,.65),(13.3,15,.9),'teal')
+    for x in (1.7,13.3):box(e,(x,1,.25),(x+1,15,1),'silver')
+    for y in (0,15):box(e,(1.7,y,0),(14.3,y+1,1),'iron',north='zinc')
     box(e,(6,1,.1),(10,1.55,.4),'aqua')
+    check_faces(e)
     model('lab_hatch',e,'cryo_glass')
     p=ASSETS/'models/block/lab_hatch.json'
     m=json.loads(p.read_text())

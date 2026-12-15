@@ -23,7 +23,8 @@ final class HatchRenderer implements BlockEntityRenderer<CryoTank> {
         for (int i=0;i<2;i++) {
             pose.pushPose();
             float height=i==0 ? slide*1.65f : 1.10f+Math.max(0,slide*1.65f-1.10f);
-            pose.translate(-.5,height,-.5+(i==0 ? -.07 : 0));
+            // Both panes run outside the faceplate, even when stacked at the top.
+            pose.translate(-.5,height,-.5-(i==0 ? 3.25 : 2.0)/16.0);
             pose.scale(1,1.10f,1);
             blocks.renderSingleBlock(ModBlocks.HATCH.get().defaultBlockState(),pose,buffer,light,overlay);
             pose.popPose();

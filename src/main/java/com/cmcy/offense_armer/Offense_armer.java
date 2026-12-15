@@ -21,6 +21,7 @@ public class Offense_armer {
     public Offense_armer(IEventBus modEventBus, ModContainer modContainer) {
         ModAttachments.ATTACHMENT_TYPES.register(modEventBus);
         MemoryCardItem.COMPONENTS.register(modEventBus);
+        LaboratoryStructure.TYPES.register(modEventBus);
         LabDecor.register();
         CryoFluid.TYPES.register(modEventBus);
         CryoFluid.FLUIDS.register(modEventBus);

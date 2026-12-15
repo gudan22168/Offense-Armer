@@ -174,7 +174,7 @@ def atlas():
 def box(elements,lo,hi,mat,turn=0,skip=(),**faces):
     for _ in range(turn):
         lo,hi=[16-hi[2],lo[1],lo[0]],[16-lo[2],hi[1],hi[0]]
-    assert all(0<=a<b<=16 for a,b in zip(lo,hi))
+    assert all(-16<=a<b<=32 for a,b in zip(lo,hi))
     obj={'from':lo,'to':hi,'faces':{}}
     for i,side in enumerate(FACES):
         if side in skip:
@@ -227,6 +227,16 @@ def rail():
     parts=[dict(apply=variant('lab_railing_post'))]
     for i,side in enumerate(FACES[:4]):
         parts.append(dict(when={side:'true'},apply=variant('lab_railing_side',90*i)))
+    # Model a 45-degree span between two posts one block apart and one block down.
+    # Trim both ends into the posts. The horizontal rails stop at the junction.
+    slope=[]
+    for y,h,w,mat in [(7,1.42,2.7,'honey'),(3,.78,.92,'rail')]:
+        length=7.5*2**.5
+        box(slope,(8-w/2,y-h/2,-length),(8+w/2,y+h/2,length),mat,down='amber')
+        slope[-1]['rotation']=dict(origin=[8,y,0],axis='x',angle=-45)
+    model('lab_railing_slope',slope)
+    for i,side in enumerate(FACES[:4]):
+        parts.append(dict(when=dict(slope=side),apply=variant('lab_railing_slope',90*i)))
     state('lab_railing',dict(multipart=parts))
     item=post.copy()
     for n in (1,3):

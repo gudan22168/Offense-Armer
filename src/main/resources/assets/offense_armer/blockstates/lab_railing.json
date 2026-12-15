@@ -39,6 +39,41 @@
         "model": "offense_armer:block/lab_railing_side",
         "y": 270
       }
+    },
+    {
+      "when": {
+        "slope": "north"
+      },
+      "apply": {
+        "model": "offense_armer:block/lab_railing_slope"
+      }
+    },
+    {
+      "when": {
+        "slope": "east"
+      },
+      "apply": {
+        "model": "offense_armer:block/lab_railing_slope",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "slope": "south"
+      },
+      "apply": {
+        "model": "offense_armer:block/lab_railing_slope",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "slope": "west"
+      },
+      "apply": {
+        "model": "offense_armer:block/lab_railing_slope",
+        "y": 270
+      }
     }
   ]
 }

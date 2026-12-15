@@ -52,7 +52,7 @@ final class LabDecor {
     static final DeferredBlock<Block> VENT = wall("lab_wall_vent");
     static final DeferredBlock<Rib> RIB = ModBlocks.BLOCKS.register("lab_wall_rib", () -> new Rib(metal().noOcclusion()));
     static final DeferredBlock<FenceBlock> RAIL = ModBlocks.BLOCKS.register("lab_railing",
-            () -> new FenceBlock(metal().noOcclusion()));
+            () -> new LabRail(metal().noOcclusion()));
     static final DeferredBlock<Column> COLUMN = ModBlocks.BLOCKS.register("lab_column",
             () -> new Column(metal().noOcclusion()));
     static final DeferredBlock<Tile> FLOOR = ModBlocks.BLOCKS.register("lab_floor",
