@@ -25,7 +25,7 @@ public class ModNetwork {
     public static class Registrar {
         @SubscribeEvent
         public static void register(RegisterPayloadHandlersEvent event) {
-            PayloadRegistrar registrar = event.registrar("3");
+            PayloadRegistrar registrar = event.registrar("4");
             registrar.playToClient(ShellPayload.TYPE, ShellPayload.STREAM_CODEC, ShellPayload::handle);
             registrar.playToClient(SyncAbilityPayload.TYPE, SyncAbilityPayload.STREAM_CODEC, SyncAbilityPayload::handle);
             registrar.playToServer(ToggleAbilityPayload.TYPE, ToggleAbilityPayload.STREAM_CODEC, ToggleAbilityPayload::handle);
@@ -45,7 +45,8 @@ public class ModNetwork {
 
     public static void syncToClient(ServerPlayer player, NitrogenAbility ability) {
         if (ability.sync.shellChanged(ability)) {
-            PacketDistributor.sendToPlayersTrackingEntity(player, new ShellPayload(player.getId(), ability.isActive()));
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                    new ShellPayload(player.getId(), ability.isActive(), ability.isGliding()));
         }
         PacketDistributor.sendToPlayer(player, new SyncAbilityPayload(
                 ability.getLevel(), ability.getNitrogen(), ability.getMaxNitrogen(), ability.isActive()));
@@ -54,15 +55,16 @@ public class ModNetwork {
 
     static void syncShell(ServerPlayer viewer, ServerPlayer target) {
         var ability = target.getData(ModAttachments.NITROGEN_ABILITY.get());
-        PacketDistributor.sendToPlayer(viewer, new ShellPayload(target.getId(), ability.isActive()));
+        PacketDistributor.sendToPlayer(viewer, new ShellPayload(target.getId(), ability.isActive(), ability.isGliding()));
     }
 
     /** 旁观者只需要知道外壳是否可见，不需要接收持有者的氮气数值。 */
-    public record ShellPayload(int entityId, boolean active) implements CustomPacketPayload {
+    public record ShellPayload(int entityId, boolean active, boolean gliding) implements CustomPacketPayload {
         public static final Type<ShellPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "shell"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ShellPayload> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, ShellPayload::entityId, ByteBufCodecs.BOOL, ShellPayload::active, ShellPayload::new);
+                ByteBufCodecs.VAR_INT, ShellPayload::entityId, ByteBufCodecs.BOOL, ShellPayload::active,
+                ByteBufCodecs.BOOL, ShellPayload::gliding, ShellPayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -73,6 +75,9 @@ public class ModNetwork {
             context.enqueueWork(() -> {
                 if (context.player().level().getEntity(payload.entityId()) instanceof Player target) {
                     target.setData(ModAttachments.SHELL_ACTIVE.get(), payload.active());
+                    if (payload.gliding() || target.hasData(ModAttachments.BURST_POSE.get())) {
+                        target.getData(ModAttachments.BURST_POSE.get()).set(payload.active() && payload.gliding(), target.tickCount);
+                    }
                 }
             });
         }

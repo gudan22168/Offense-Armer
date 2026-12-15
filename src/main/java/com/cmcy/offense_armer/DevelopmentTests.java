@@ -7,6 +7,8 @@ import com.cmcy.offense_armer.DevelopmentProgress.Skill;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.GameType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.InteractionHand;
@@ -152,11 +154,32 @@ public class DevelopmentTests {
         var user = player(test);
         var ability = user.getData(ModAttachments.NITROGEN_ABILITY.get());
         ability.setLevel(1);
+        for (int tick = 0; tick < 20000; tick += 600) ability.progress().practice(Skill.GUARD, tick, null);
+        test.assertTrue(ability.progress().mastery() == 100, "Training setup failed");
         var stack = new ItemStack(ModItems.ABILITY_POTION_2.get());
         user.setItemInHand(InteractionHand.MAIN_HAND, stack);
         stack.use(test.getLevel(), user, InteractionHand.MAIN_HAND);
         test.assertTrue(ability.getLevel() == 1 && stack.getCount() == 1, "Bypass or lost potion");
         test.assertTrue(!MemoryCardItem.writeDarkMay(new ItemStack(Items.PAPER)), "Non-card accepted");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void creativeDeveloperOnly(GameTestHelper test) {
+        for (int i = 1; i <= 5; i++) {
+            var id = ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "ability_potion_" + i);
+            var unlock = id.withPrefix("recipes/misc/");
+            test.assertTrue(test.getLevel().getRecipeManager().byKey(id).isEmpty(), "Potion recipe present");
+            test.assertTrue(test.getLevel().getServer().getAdvancements().get(unlock) == null, "Orphaned recipe unlock");
+        }
+        var user = player(test);
+        user.setGameMode(GameType.CREATIVE);
+        var stack = new ItemStack(ModItems.ABILITY_POTION_5.get());
+        user.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        stack.use(test.getLevel(), user, InteractionHand.MAIN_HAND);
+        var ability = user.getData(ModAttachments.NITROGEN_ABILITY.get());
+        test.assertTrue(ability.getLevel() == 5 && ability.getNitrogen() == ability.getMaxNitrogen()
+                && stack.getCount() == 1, "Creative level shortcut failed");
         test.succeed();
     }
 }

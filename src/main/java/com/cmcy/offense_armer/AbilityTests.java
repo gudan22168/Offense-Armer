@@ -104,8 +104,11 @@ public class AbilityTests {
         a.sync.record(a, 1);
         b.sync.record(b, 1);
         test.assertTrue(!a.sync.shouldSend(a, 21), "Unchanged HUD sent again");
+        a.consumeNitrogen(0.01f);
+        test.assertTrue(a.sync.shouldSend(a, 2), "First drop from full was delayed");
+        a.sync.record(a, 2);
         a.consumeNitrogen(1);
-        test.assertTrue(!a.sync.shouldSend(a, 2) && a.sync.shouldSend(a, 5), "HUD throttle");
+        test.assertTrue(!a.sync.shouldSend(a, 3) && a.sync.shouldSend(a, 6), "HUD throttle");
         test.assertTrue(!a.sync.shellChanged(a), "Private numbers caused an observer update");
         a.setActive(false);
         test.assertTrue(a.sync.shouldSend(a, 2) && a.sync.shellChanged(a) && !b.sync.shellChanged(b), "Toggle delayed");
@@ -233,11 +236,14 @@ public class AbilityTests {
     @GameTest(template = "test_empty", timeoutTicks = 120)
     public static void grenadeHitsGround(GameTestHelper test) {
         var user = player(test);
-        test.setBlock(CENTER.below(), Blocks.STONE);
+        // 模板是 7×5×7，留出半径外对照组的空间，避免它卡进外围屏障。
+        BlockPos impact = CENTER.north().west();
+        test.setBlock(impact.below(), Blocks.STONE);
+        user.setPos(test.absolutePos(impact).getCenter());
         user.setXRot(90);
         user.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.NITROGEN_GRENADE.get(), 2));
-        var near = test.spawnWithNoFreeWill(EntityType.CREEPER, CENTER.east(2));
-        var far = test.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(7, 2, 7));
+        var near = test.spawnWithNoFreeWill(EntityType.CREEPER, impact.east(2));
+        var far = test.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(6, 2, 6));
         var pet = test.spawnWithNoFreeWill(EntityType.WOLF, CENTER.west(2));
         pet.setNoGravity(true);
         pet.setOwnerUUID(user.getUUID());
@@ -247,16 +253,25 @@ public class AbilityTests {
         var speed = near.getAttribute(Attributes.MOVEMENT_SPEED);
         double normal = speed.getValue();
         ModItems.NITROGEN_GRENADE.get().use(test.getLevel(), user, InteractionHand.MAIN_HAND);
-        test.assertTrue(user.getMainHandItem().getCount() == 1, "Wrong item consumption");
+        test.assertTrue(user.getCooldowns().isOnCooldown(ModItems.NITROGEN_GRENADE.get()), "No cooldown");
+        ModItems.NITROGEN_GRENADE.get().use(test.getLevel(), user, InteractionHand.MAIN_HAND);
+        test.assertTrue(user.getMainHandItem().getCount() == 1, "Second throw during cooldown");
+        float petHealth = pet.getHealth();
+        float farHealth = far.getHealth();
         test.runAtTickTime(6, () -> {
             var effect = near.getEffect(FreezingEffect.FREEZING);
             test.assertTrue(effect != null && effect.getAmplifier() == FreezingEffect.SPLASH
                     && effect.getDuration() > 70, "Missing splash effect");
+            test.assertTrue(near.getHealth() == near.getMaxHealth() - 4, "Wrong splash damage");
+            test.assertTrue(far.getHealth() == farHealth && pet.getHealth() == petHealth,
+                    "Unexpected health change: far " + farHealth + " -> " + far.getHealth()
+                    + ", pet " + petHealth + " -> " + pet.getHealth() + ", sources "
+                    + far.getLastDamageSource() + ", " + pet.getLastDamageSource());
             test.assertTrue(!far.hasEffect(FreezingEffect.FREEZING), "Splash exceeded its radius");
             test.assertTrue(!pet.hasEffect(FreezingEffect.FREEZING), "Splash hit owner's wolf");
             AbilityEffects.applyCryoField(user);
             test.assertTrue(speed.getValue() <= 0.351 * normal, "Field overwrote stronger splash");
-            test.assertBlockPresent(Blocks.STONE, CENTER.below());
+            test.assertBlockPresent(Blocks.STONE, impact.below());
         });
         test.runAtTickTime(25, () -> test.assertTrue(near.isFullyFrozen(), "No flash freeze"));
         test.runAtTickTime(88, () -> {
@@ -276,6 +291,7 @@ public class AbilityTests {
         test.getLevel().addFreshEntity(grenade);
         test.runAtTickTime(5, () -> {
             test.assertTrue(grenade.isRemoved() && mob.hasEffect(FreezingEffect.FREEZING), "Missed entity collision");
+            test.assertTrue(mob.getHealth() == mob.getMaxHealth() - 4, "Wrong direct hit damage");
             mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
         });
         test.runAtTickTime(9, () -> {
@@ -304,5 +320,35 @@ public class AbilityTests {
             test.assertTrue(Math.abs(speed.getValue() - normal) < 0.0001, "Cleansing left a modifier");
             test.succeed();
         });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void gaugeEndpoints(GameTestHelper test) {
+        test.assertTrue(NitrogenGauge.pixels(100, 100, 100) == 96, "Not full");
+        test.assertTrue(NitrogenGauge.pixels(100, 99.99f, 100) == 95, "Invisible first drop");
+        test.assertTrue(NitrogenGauge.pixels(50, 50, 100) == 48, "Half mark");
+        test.assertTrue(NitrogenGauge.pixels(0, 0.001f, 300) == 1, "Hidden last drop");
+        test.assertTrue(NitrogenGauge.pixels(0.1f, 0, 100) == 0, "Phantom nitrogen");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void burstPoseAndSync(GameTestHelper test) {
+        var pose = new BurstPose();
+        pose.set(true, 5);
+        test.assertTrue(pose.amount(5, 0) == 0 && pose.amount(7, 0) == 0.5f, "Glide transition");
+        pose.set(true, 7);
+        test.assertTrue(pose.amount(9, 0) == 1, "Repeated packet restarted pose");
+        pose.set(false, 9);
+        test.assertTrue(pose.amount(13, 0) == 0, "Pose never cleared");
+        var ability = new NitrogenAbility(5, 80, true);
+        ability.sync.record(ability, 1);
+        ability.setBursting(true);
+        ability.setGliding(true);
+        test.assertTrue(ability.sync.shellChanged(ability), "Missing remote glide");
+        ability.sync.record(ability, 2);
+        ability.setBursting(false);
+        test.assertTrue(!ability.isGliding() && ability.sync.shellChanged(ability), "Missing glide exit");
+        test.succeed();
     }
 }

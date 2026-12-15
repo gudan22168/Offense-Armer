@@ -4,7 +4,8 @@
 import os
 from PIL import Image, ImageDraw
 
-OUT = r"D:\dev\code\Offense Armer\src\main\resources\assets\offense_armer\textures\item"
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main",
+                   "resources", "assets", "offense_armer", "textures", "item")
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -30,20 +31,34 @@ def draw_flask(path, liquid, highlight=(255, 255, 255, 200), cork=(107, 74, 43, 
     img.save(path)
 
 
-def draw_bottle(path, liquid, body=(150, 162, 178, 255), cap=(92, 98, 108, 255)):
-    img = new_canvas()
-    d = ImageDraw.Draw(img)
-    # 瓶盖
-    d.rectangle([5, 1, 11, 3], fill=cap)
-    # 金属瓶身
-    d.rounded_rectangle([4, 3, 12, 15], radius=2, fill=body)
-    # 液氮观察窗
-    d.rectangle([5, 6, 11, 12], fill=liquid)
-    # 高光
-    d.rectangle([5, 6, 6, 12], fill=(255, 255, 255, 160))
-    # 瓶身描边
-    d.rounded_rectangle([4, 3, 12, 15], radius=2, outline=(110, 120, 134, 255))
-    img.save(path)
+def draw_bottle(path):
+    # 原生物品分辨率。带棱角的保温瓶、铜色颈圈、双层玻璃和蓝色液面。
+    colors = dict(k="19283d", s="425773", m="7892a7", l="bacfda", w="ecfcff",
+                  g="ffc366", o="ae5829", t="8dffff", a="30d5f0", b="148ecf",
+                  d="11568e", v="234568", h="ffffff")
+    pixels = [
+        ".....kkkkkk.....",
+        "....klwwlmsk....",
+        "....ksmsmsvk....",
+        ".....kgwgok.....",
+        "....kslllmsk....",
+        "...kwhwwwllmk...",
+        "..kmwskkkksmsk..",
+        "..klkwtllavksk..",
+        "..kwkhttwaaksk..",
+        "..klkwattabksk..",
+        "..kmktawabdksk..",
+        "..klkabbtbdksk..",
+        "..kmkbabdddksk..",
+        "..ksmkkkkkmsvk..",
+        "...klwwllmsvk...",
+        "....kkkkkkkk....",
+    ]
+    assert len(pixels) == 16 and all(len(row) == 16 for row in pixels)
+    sprite = new_canvas()
+    sprite.putdata([tuple(bytes.fromhex(colors[c] + 'ff')) if c != '.' else (0, 0, 0, 0)
+                    for row in pixels for c in row])
+    sprite.save(path)
 
 
 # 5 阶能力开发药，颜色逐级从浅白到深冰蓝
@@ -54,7 +69,7 @@ draw_flask(os.path.join(OUT, "ability_potion_4.png"), (70, 140, 225, 255))
 draw_flask(os.path.join(OUT, "ability_potion_5.png"), (205, 232, 255, 255))
 
 # 液氮瓶
-draw_bottle(os.path.join(OUT, "liquid_nitrogen_bottle.png"), (110, 200, 240, 255))
+draw_bottle(os.path.join(OUT, "liquid_nitrogen_bottle.png"))
 
 print("textures generated ->", OUT)
 for f in sorted(os.listdir(OUT)):

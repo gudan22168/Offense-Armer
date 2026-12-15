@@ -62,15 +62,18 @@ public final class FlightController {
         if (!player.isPassenger() && !player.isCreative() && ability.progress().travel(movement.length())) {
             AbilityTraining.award(player, ability, DevelopmentProgress.Skill.FLIGHT, null);
         }
-        if (ability.isBursting()) {
-            if (player.isShiftKeyDown()) {
-                digDownward(player);
-            } else if (movement.lengthSqr() > 1.0E-6) {
-                breakBlocksInPath(player);
-            }
-            AbilityEffects.spawnMachRing(player, player.isShiftKeyDown()
-                    ? new Vec3(0, -1, 0) : movement);
+        // 按键只是加速请求。实际位移通过阈值后才能破块、冲撞或进入滑翔姿态。
+        boolean dive = player.isShiftKeyDown();
+        boolean moving = ability.isBursting() && !player.isPassenger()
+                && (dive ? movement.y <= -0.08 : movement.lengthSqr() >= 0.08 * 0.08);
+        ability.setGliding(moving && !dive && movement.dot(Vec3.directionFromRotation(0, player.getYRot())) >= 0.08);
+        if (!moving) return;
+        if (dive) {
+            digDownward(player);
+        } else {
+            breakBlocksInPath(player);
         }
+        AbilityEffects.spawnMachRing(player, dive ? new Vec3(0, -1, 0) : movement);
     }
 
     /** 爆冲下潜（R + Shift）：破坏脚下 3×3 柱钻下去。 */

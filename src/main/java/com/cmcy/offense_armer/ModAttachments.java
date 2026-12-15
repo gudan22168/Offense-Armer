@@ -17,6 +17,9 @@ public class ModAttachments {
     public static final Supplier<AttachmentType<Boolean>> SHELL_ACTIVE = ATTACHMENT_TYPES.register(
             "shell_active", () -> AttachmentType.builder(() -> false).build());
 
+    public static final Supplier<AttachmentType<BurstPose>> BURST_POSE = ATTACHMENT_TYPES.register(
+            "burst_pose", () -> AttachmentType.builder(BurstPose::new).build());
+
     public static final Supplier<AttachmentType<NitrogenAbility>> NITROGEN_ABILITY = ATTACHMENT_TYPES.register(
             "nitrogen_ability",
             () -> AttachmentType.builder(NitrogenAbility::new)

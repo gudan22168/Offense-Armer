@@ -149,6 +149,7 @@ public class StabilityTests {
         var previous = user.position();
         var abilities = user.getAbilities();
         boolean flying = abilities.flying;
+        boolean shifting = user.isShiftKeyDown();
         boolean mayfly = abilities.mayfly;
         float speed = abilities.getFlyingSpeed();
         var ability = new NitrogenAbility(5, 100, true);
@@ -161,14 +162,34 @@ public class StabilityTests {
             FlightController.handleFlight(user, ability);
             FlightController.handleFlight(user, ability);
             test.assertBlockPresent(Blocks.STONE, CENTER.below());
-            user.setPos(user.position().add(0.1, 0, 0));
+            user.setPos(user.position().add(0.015, -0.01, 0.02));
+            FlightController.handleFlight(user, ability);
+            test.assertBlockPresent(Blocks.STONE, CENTER.below());
+            user.setShiftKeyDown(true);
+            FlightController.handleFlight(user, ability);
+            test.assertBlockPresent(Blocks.STONE, CENTER.below());
+            user.setPos(user.position().add(0, 0, 0.2));
+            FlightController.handleFlight(user, ability);
+            test.assertBlockPresent(Blocks.STONE, CENTER.below());
+            user.setPos(user.position().add(0, -0.15, 0));
             FlightController.handleFlight(user, ability);
             test.assertBlockPresent(Blocks.AIR, CENTER.below());
+            test.assertTrue(!ability.isGliding(), "Drilling triggered glide");
+            user.setShiftKeyDown(false);
+            test.setBlock(CENTER.below(), Blocks.STONE);
+            var forward = net.minecraft.world.phys.Vec3.directionFromRotation(0, user.getYRot()).scale(0.1);
+            user.setPos(user.position().add(forward));
+            FlightController.handleFlight(user, ability);
+            test.assertBlockPresent(Blocks.AIR, CENTER.below());
+            test.assertTrue(ability.isGliding(), "No glide moving forward");
+            FlightController.handleFlight(user, ability);
+            test.assertTrue(!ability.isGliding(), "Hovered in glide");
             test.succeed();
         } finally {
             FlightController.cleanupFlight(user, ability);
             user.setPos(previous);
             abilities.flying = flying;
+            user.setShiftKeyDown(shifting);
             abilities.mayfly = mayfly;
             abilities.setFlyingSpeed(speed);
         }

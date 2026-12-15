@@ -9,9 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/**
- * 能力开发药：喝下后把能力等级提升到指定阶段（需要前置阶段已达成）。
- */
+/** 仅限创造模式的测试道具，生存开发流程单独校验。 */
 public class AbilityPotionItem extends Item {
     private final int targetLevel;
 
@@ -23,27 +21,23 @@ public class AbilityPotionItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (!player.isCreative()) {
+            if (!level.isClientSide()) {
+                player.displayClientMessage(Component.translatable("tooltip.offense_armer.creative_only"), true);
+            }
+            return InteractionResultHolder.fail(stack);
+        }
         if (player instanceof ServerPlayer sp) {
-            NitrogenAbility ability = sp.getData(ModAttachments.NITROGEN_ABILITY.get());
-            if (ability.getLevel() == targetLevel - 1) {
-                if (!ability.tryDevelop(targetLevel)) {
-                    sp.displayClientMessage(Component.translatable("message.offense_armer.training_required",
-                            ability.progress().mastery()), true);
-                    return InteractionResultHolder.fail(stack);
-                }
-                sp.displayClientMessage(Component.translatable("message.offense_armer.level_up", targetLevel), false);
-                if (!sp.getAbilities().instabuild) {
-                    stack.shrink(1);
-                }
-                ModNetwork.syncToClient(sp, ability);
-                return InteractionResultHolder.consume(stack);
-            } else if (ability.getLevel() >= targetLevel) {
+            var ability = sp.getData(ModAttachments.NITROGEN_ABILITY.get());
+            if (ability.getLevel() >= targetLevel) {
                 sp.displayClientMessage(Component.translatable("message.offense_armer.already_developed"), true);
                 return InteractionResultHolder.fail(stack);
-            } else {
-                sp.displayClientMessage(Component.translatable("message.offense_armer.too_early"), true);
-                return InteractionResultHolder.fail(stack);
             }
+            ability.setLevel(targetLevel);
+            ability.setNitrogen(ability.getMaxNitrogen());
+            FlightController.reconcile(sp, ability);
+            ModNetwork.syncToClient(sp, ability);
+            sp.displayClientMessage(Component.translatable("message.offense_armer.level_up", targetLevel), false);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }

@@ -18,6 +18,7 @@ public class NitrogenAbility {
     private boolean active;
     /** 爆冲状态（客户端按键同步，不持久化）。 */
     private boolean bursting;
+    private boolean gliding;
     private Vec3 lastFlightPosition;
     private Vec3 lastTrailPosition;
     // 这些状态只属于当前连接，不进入能力存档。
@@ -75,7 +76,7 @@ public class NitrogenAbility {
             setActive(false);
         }
         if (this.level < 5) {
-            bursting = false;
+            setBursting(false);
             surplusMb = 0;
         }
         lastFlightPosition = lastTrailPosition = null;
@@ -97,7 +98,7 @@ public class NitrogenAbility {
         this.active = active && level > 0 && nitrogen > 0;
         if (!this.active) {
             surplusMb = 0;
-            bursting = false;
+            setBursting(false);
             lastFlightPosition = lastTrailPosition = null;
         }
     }
@@ -106,6 +107,7 @@ public class NitrogenAbility {
     Vec3 updateFlightPosition(Vec3 current) {
         Vec3 previous = lastFlightPosition;
         lastFlightPosition = current;
+        if (current == null) gliding = false;
         return displacement(previous, current);
     }
 
@@ -129,6 +131,15 @@ public class NitrogenAbility {
 
     public void setBursting(boolean bursting) {
         this.bursting = bursting && active && level >= 5;
+        if (!this.bursting) gliding = false;
+    }
+
+    boolean isGliding() {
+        return gliding;
+    }
+
+    void setGliding(boolean forward) {
+        gliding = bursting && forward;
     }
 
     public int getFallGraceTicks() {

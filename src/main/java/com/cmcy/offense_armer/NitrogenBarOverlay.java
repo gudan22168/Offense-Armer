@@ -22,7 +22,7 @@ public class NitrogenBarOverlay {
     private static final ResourceLocation ICON_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/gui/nitrogen_icon.png");
 
-    private static final int BAR_WIDTH = 100;
+    private static final int BAR_WIDTH = NitrogenGauge.WIDTH + 2 * NitrogenGauge.INSET;
     private static final int BAR_HEIGHT = 10;
     private static final int ICON_SIZE = 16;
     /** 氮气低于该比例（20%）时填充层变红提醒。 */
@@ -60,20 +60,18 @@ public class NitrogenBarOverlay {
         // 氮气条（垂直居中于图标）
         int bx = x + ICON_SIZE + 4;
         int by = y + (ICON_SIZE - BAR_HEIGHT) / 2;
-        if (frac >= 1f) {
+        int fillW = NitrogenGauge.pixels(ClientAbilityState.displayNitrogen, target, ClientAbilityState.maxNitrogen);
+        if (fillW == NitrogenGauge.WIDTH) {
             g.blit(FULL_TEXTURE, bx, by, 0, 0f, 0f, BAR_WIDTH, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
         } else {
             g.blit(BG_TEXTURE, bx, by, 0, 0f, 0f, BAR_WIDTH, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
-            int fillW = (int) (BAR_WIDTH * frac);
-            if (fillW <= 0 && frac > 0f) {
-                fillW = 1; // 还有一点氮气时至少显示 1px，避免看起来像耗尽
-            }
             if (fillW > 0) {
                 // 氮气过低（<20%）时填充层变红提醒
                 if (frac < LOW_THRESHOLD) {
                     g.setColor(1.0f, 0.25f, 0.25f, 1.0f);
                 }
-                g.blit(FILL_TEXTURE, bx, by, 0, 0f, 0f, fillW, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
+                g.blit(FILL_TEXTURE, bx + NitrogenGauge.INSET, by, 0, (float) NitrogenGauge.INSET, 0f,
+                        fillW, BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT);
                 g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
             }
         }

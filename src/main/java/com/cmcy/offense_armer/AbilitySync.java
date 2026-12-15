@@ -4,12 +4,13 @@ package com.cmcy.offense_armer;
 final class AbilitySync {
     private int level = -1;
     private boolean active;
+    private boolean gliding;
     private float nitrogen;
     private float capacity;
     private int lastTick;
 
     boolean shellChanged(NitrogenAbility ability) {
-        return level < 0 || active != ability.isActive();
+        return level < 0 || active != ability.isActive() || gliding != ability.isGliding();
     }
 
     boolean shouldSend(NitrogenAbility ability, int tick) {
@@ -17,12 +18,13 @@ final class AbilitySync {
             return true;
         }
         float current = ability.getNitrogen();
-        return current != nitrogen && (current == 0 || current == capacity || tick - lastTick >= 4);
+        return current != nitrogen && (nitrogen == capacity || current == 0 || current == capacity || tick - lastTick >= 4);
     }
 
     void record(NitrogenAbility ability, int tick) {
         level = ability.getLevel();
         active = ability.isActive();
+        gliding = ability.isGliding();
         nitrogen = ability.getNitrogen();
         capacity = ability.getMaxNitrogen();
         lastTick = tick;

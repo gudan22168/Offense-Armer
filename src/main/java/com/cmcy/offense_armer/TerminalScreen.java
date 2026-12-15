@@ -97,13 +97,10 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
         if (level == NitrogenAbility.MAX_LEVEL) {
             g.drawString(font, t("complete"), 25, 51, INK, false);
         } else {
-            var item = Component.translatable("item.offense_armer.ability_potion_" + (level + 1));
-            IndustrialUi.label(g, font, t("next", item), 25, 51, 214, INK);
+            IndustrialUi.label(g, font, t("next", t("level." + (level + 1))), 25, 51, 214, INK);
         }
-        boolean gated = level == 1 || level == 2;
-        var hint = gated ? t("required", menu.mastery()) :
-                level == 0 ? t("start", ClientSetup.TOGGLE_ABILITY_KEY.getTranslatedKeyMessage()) : t("optional");
-        if (level > 0 && minecraft.player != null && minecraft.player.isCreative()) hint = t("creative");
+        var hint = level == 5 ? t("optional") : t("pending");
+        if (minecraft.player != null && minecraft.player.isCreative()) hint = t("creative");
         IndustrialUi.label(g, font, hint, 25, 66, 214, MID);
         int y = 82;
         for (var skill : DevelopmentProgress.Skill.values()) {

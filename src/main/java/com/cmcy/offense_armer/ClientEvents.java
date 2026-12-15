@@ -23,8 +23,8 @@ public class ClientEvents {
     @SubscribeEvent
     public static void industryTips(ItemTooltipEvent event) {
         var stack = event.getItemStack();
-        if (stack.is(ModItems.ABILITY_POTION_2.get()) || stack.is(ModItems.ABILITY_POTION_3.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.offense_armer.training_gate")
+        if (stack.getItem() instanceof AbilityPotionItem) {
+            event.getToolTip().add(Component.translatable("tooltip.offense_armer.creative_only")
                     .withStyle(ChatFormatting.GRAY));
             return;
         }
@@ -66,7 +66,10 @@ public class ClientEvents {
         while (ClientSetup.TOGGLE_ABILITY_KEY.consumeClick()) {
             PacketDistributor.sendToServer(new ModNetwork.ToggleAbilityPayload());
         }
-        boolean down = ClientAbilityState.active && ClientAbilityState.level >= 5
+        var input = mc.player.input;
+        boolean steering = input.forwardImpulse != 0 || input.leftImpulse != 0 || input.jumping || input.shiftKeyDown;
+        boolean down = steering && mc.player.getAbilities().flying && !mc.player.isPassenger()
+                && ClientAbilityState.active && ClientAbilityState.level >= 5
                 && mc.screen == null && mc.isWindowActive() && ClientSetup.BURST_KEY.isDown();
         if (down != burstKeyDown) {
             burstKeyDown = down;
