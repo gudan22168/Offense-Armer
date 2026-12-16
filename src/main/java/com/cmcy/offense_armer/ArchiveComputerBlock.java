@@ -59,7 +59,7 @@ public final class ArchiveComputerBlock extends HorizontalDirectionalBlock imple
         if (!level.isClientSide() && !player.isSpectator()) {
             boolean downloaded = MemoryCardItem.writeDarkMay(stack);
             if ((MemoryCardItem.data(stack) & DevelopmentProgress.DARK_MAY) == 0) return ItemInteractionResult.FAIL;
-            if (downloaded) player.displayClientMessage(Component.translatable("message.offense_armer.downloaded"), true);
+            if (downloaded) player.sendSystemMessage(Component.translatable("message.offense_armer.downloaded").withColor(0x91E7C4));
             player.getData(ModAttachments.NITROGEN_ABILITY.get()).progress().readArchive(MemoryCardItem.data(stack));
             player.openMenu(new SimpleMenuProvider((id, inventory, owner) ->
                     new TerminalMenu(id, inventory, hand), Component.translatable("terminal.offense_armer.title")),

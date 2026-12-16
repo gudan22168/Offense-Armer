@@ -182,6 +182,17 @@ public class LaboratoryTests {
             t.assertBlockPresent(LabDecor.CHAIR.get(),lab(5,1,7));
             t.assertBlockPresent(LabDecor.CHAIR.get(),lab(30,7,7));
             t.assertBlockPresent(Blocks.SMOOTH_QUARTZ,lab(0,-4,14));
+            for (int x=8;x<34;x++) {
+                var left=t.getBlockState(lab(x,-5,7));
+                var right=t.getBlockState(lab(x+1,-5,7));
+                t.assertTrue(left.getValue(BlockStateProperties.EAST) && right.getValue(BlockStateProperties.WEST),
+                        "Gap opposite stairwell at x="+x);
+            }
+            var oldPost=lab(19,-5,7);
+            var oldWorld=t.absolutePos(oldPost);
+            t.getLevel().setBlock(oldWorld,t.getBlockState(oldPost).setValue(BlockStateProperties.EAST,false),18);
+            LabRail.repair(t.getLevel(),oldWorld);
+            t.assertTrue(t.getBlockState(oldPost).getValue(BlockStateProperties.EAST),"7C rail not repaired");
             for (int x : new int[]{8,34}) {
                 for (int z : new int[]{7,19}) {
                     var corner=t.getBlockState(lab(x,-5,z));

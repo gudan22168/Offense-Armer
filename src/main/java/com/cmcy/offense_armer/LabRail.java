@@ -2,6 +2,11 @@ package com.cmcy.offense_armer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -11,7 +16,8 @@ import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
 /** A downhill span belongs to its upper post. Keep normal fence connections on the landing. */
-final class LabRail extends FenceBlock {
+@EventBusSubscriber(modid = Offense_armer.MODID)
+public final class LabRail extends FenceBlock {
     enum Slope implements StringRepresentable {
         FLAT(null), NORTH(Direction.NORTH), EAST(Direction.EAST), SOUTH(Direction.SOUTH), WEST(Direction.WEST);
         final Direction dir;
@@ -69,6 +75,36 @@ final class LabRail extends FenceBlock {
                 if (before!=after) level.setBlock(q,after,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE,depth-1);
             }
         }
+    }
+
+    // 7C saved two false connections on the straight side opposite the stairwell.
+    // Search only sections whose palette contains our rail. Delay all world access until after load.
+    @SubscribeEvent public static void repairOnLoad(ChunkEvent.Load event) {
+        if (event.isNewChunk() || !(event.getLevel() instanceof ServerLevel level)) return;
+        var posts = new java.util.ArrayList<BlockPos>();
+        event.getChunk().findBlocks(s -> s.getBlock() instanceof LabRail, (p,s) -> posts.add(p.immutable()));
+        if (!posts.isEmpty()) {
+            var server=level.getServer();
+            server.tell(new TickTask(server.getTickCount(), () -> posts.forEach(p -> repair(level,p))));
+        }
+    }
+
+    static void repair(ServerLevel level, BlockPos p) {
+        if (!level.hasChunkAt(p)) return;
+        var state=level.getBlockState(p);
+        if (!(state.getBlock() instanceof LabRail)) return;
+        var fixed=state;
+        for (var d : Direction.Plane.HORIZONTAL) {
+            var other=p.relative(d);
+            if (!level.hasChunkAt(other)) continue;
+            var neighbour=level.getBlockState(other);
+            if (neighbour.getBlock()!=state.getBlock()) continue;
+            fixed=fixed.setValue(PROPERTY_BY_DIRECTION.get(d),true);
+            var back=PROPERTY_BY_DIRECTION.get(d.getOpposite());
+            if (!neighbour.getValue(back))
+                level.setBlock(other,neighbour.setValue(back,true),Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        if (state!=fixed) level.setBlock(p,fixed,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     @Override protected BlockState rotate(BlockState s, Rotation rotation) {

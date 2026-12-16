@@ -1,4 +1,4 @@
-"""Build the 264x192 handheld terminal and the 16x16 memory card sprite."""
+"""Build the 264x192 handheld terminal and its 32x32 inventory sprite."""
 from build_panels import Panel, png, textures
 
 
@@ -38,25 +38,34 @@ def terminal():
     png(textures/'gui/terminal.png',p.rows,4)
 
 
-def card():
-    p = Panel(16,16)
-    p.rect(2,1,10,14,'242a2d')
-    p.rect(12,2,1,13,'242a2d')
-    p.rect(13,3,1,12,'242a2d')
-    p.rect(3,2,8,12,'4e625f')
-    p.rect(11,3,1,11,'40534e')
-    p.rect(12,4,1,10,'354340')
-    for x in range(4,11,2):
-        p.rect(x,2,1,3,'f4c05b')
-        p.rect(x,2,1,1,'ffeb9c')
-    p.rect(3,6,10,7,'edeada')
-    p.rect(3,6,10,2,'37a492')
-    p.rect(4,9,5,1,'415453')
-    p.rect(4,11,3,1,'889487')
-    p.rect(10,10,2,2,'d97b3f')
+def handheld():
+    # The old registry path is retained for saved items, recipes and loot tables.
+    p = Panel(32,32)
+    edge='252c30'
+    p.rect(4,3,23,26,edge)
+    p.rect(3,4,25,24,edge)
+    p.rect(5,2,20,28,edge)
+    p.rect(26,9,3,11,edge)
+    p.plate(5,4,22,24,'e2dfc7','96998d','50585a')
+    p.plate(4,4,22,22,'ffffee','d7d5c2','787e75')
+    p.rect(5,3,20,2,'fffceb')
+    p.rect(26,10,2,7,'bd622c')
+    p.rect(26,10,1,5,'ffad50')
+    p.plate(6,6,18,14,'7b796e','273732','fffbe6')
+    p.rect(8,8,14,10,'426249')
+    p.rect(8,9,14,9,'9fbf6e')
+    for i,height in enumerate([1,2,4,7,5,3]):
+        p.rect(9+2*i,17-height,1,height,'2d523b')
+    p.rect(9,10,4,1,'e8f6a7')
+    p.rect(20,4,3,1,'4cb090')
+    p.rect(7,4,7,1,'6e7368')
+    p.rect(6,21,18,4,'615f53')
+    for x in (7,11,15,19):
+        p.plate(x,21,4,3,'fffbe9','c2c2ac' if x<19 else 'f58b38','69695c')
+    p.rect(8,26,13,1,'555d58')
     png(textures/'item/memory_card.png',p.rows,4)
 
 
 if __name__ == '__main__':
-    card()
+    handheld()
     terminal()

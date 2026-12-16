@@ -131,6 +131,58 @@ public class IndustryTests {
         test.succeed();
     }
 
+    @GameTest(template = "test_empty")
+    public static void podServerClick(GameTestHelper test) {
+        var level=test.getLevel();
+        var plant=plant(test);
+        var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"PodOperator"));
+        player.setGameMode(GameType.SURVIVAL);
+        var tool=new ItemStack(ModItems.POWER_LINKER.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND,tool);
+        player.setPos(test.absolutePos(PLANT.east(2)).getCenter());
+        var base=test.absolutePos(GENERATOR);
+        var pod=ModBlocks.POD.get();
+        test.setBlock(GENERATOR,pod);
+        pod.setPlacedBy(level,base,pod.defaultBlockState(),player,ItemStack.EMPTY);
+        for (var p : List.of(test.absolutePos(PLANT.south()),base.above(2),base.above(),base)) {
+            var hit=new net.minecraft.world.phys.BlockHitResult(p.getCenter(),Direction.WEST,p,false);
+            var result=player.gameMode.useItemOn(player,level,tool,InteractionHand.MAIN_HAND,hit);
+            test.assertTrue(result.consumesAction(),"Linker interaction ignored");
+        }
+        test.assertTrue(plant.getLinks().equals(List.of(base)) && !player.isPassenger(),"Duplicate target or entered pod");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void geothermalPodLink(GameTestHelper test) {
+        var plant = plant(test);
+        var level = test.getLevel();
+        var base = test.absolutePos(GENERATOR);
+        var block = ModBlocks.POD.get();
+        test.setBlock(GENERATOR,block);
+        block.setPlacedBy(level,base,block.defaultBlockState(),null,ItemStack.EMPTY);
+        var tank = (CryoTank)level.getBlockEntity(base);
+        var user = test.makeMockPlayer(GameType.SURVIVAL);
+        user.setPos(test.absolutePos(PLANT.east(2)).getCenter());
+        user.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(ModItems.POWER_LINKER.get()));
+        test.useBlock(PLANT.east().south(),user);
+        for (boolean shift : new boolean[]{true,false}) {
+            user.setShiftKeyDown(shift);
+            for (int part=0;part<3;part++) {
+                plant.clearLinks();
+                test.useBlock(GENERATOR.above(part),user);
+                test.assertTrue(plant.getLinks().equals(List.of(base)),"Pod link failed, shift="+shift+" part="+part);
+            }
+        }
+        test.assertTrue(plant.addLavaBucket(),"Fuel");
+        for (int i=0;i<10;i++) {
+            plant.generate();
+            plant.deliver(level);
+        }
+        test.assertTrue(tank.power().getEnergyStored()>0,"No FE reached pod");
+        test.succeed();
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 190)
     public static void lavaToBottle(GameTestHelper test) {
         var plant = plant(test);

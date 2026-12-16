@@ -23,11 +23,17 @@ final class AbilityTraining {
         if (!ability.isActive() || ability.getLevel() < skill.level || !player.isAlive()
                 || player.isSpectator() || player.isCreative()) return;
         var progress = ability.progress();
+        boolean first = (progress.skills() & skill.flag) == 0;
         int gained = progress.practice(skill, player.level().getGameTime(), source);
-        if (gained > 0) {
-            player.displayClientMessage(Component.translatable("message.offense_armer.training",
-                    Component.translatable("terminal.offense_armer.skill." + skill.name().toLowerCase(java.util.Locale.ROOT)),
-                    gained, progress.mastery()).withColor(0x91E7C4), true);
+        if (gained == 0 || ability.getLevel()==NitrogenAbility.MAX_LEVEL) return;
+        if (progress.mastery() == DevelopmentProgress.MAX) {
+            player.sendSystemMessage(Component.translatable("terminal.offense_armer.trained", ability.getLevel())
+                    .withColor(0x91E7C4));
+        } else if (first && skill.level == ability.getLevel()) {
+            var name = skill.name().toLowerCase(java.util.Locale.ROOT);
+            player.sendSystemMessage(Component.translatable("message.offense_armer.training",
+                    Component.translatable("terminal.offense_armer.task." + name),
+                    gained, progress.mastery()).withColor(0x91E7C4));
         }
     }
 }

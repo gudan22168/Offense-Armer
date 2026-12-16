@@ -17,7 +17,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
     private static final int CASE = 0xFF413F38;
     private static final int TABS = 5;
     private int tab;
-    private int guide;
+    private final TerminalGuide guide = new TerminalGuide();
 
     public TerminalScreen(TerminalMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -26,17 +26,30 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
         imageHeight = 192;
     }
 
+    @Override protected void init() {
+        super.init();
+        guide.layout(width,height);
+    }
+
     private static Component t(String key, Object... args) {
         return Component.translatable("terminal.offense_armer." + key, args);
     }
 
     @Override
     protected void renderBg(GuiGraphics g, float delta, int mx, int my) {
+        if (tab == 3) return;
         g.blit(PANEL, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+        if (tab == 3) {
+            g.pose().pushPose();
+            g.pose().translate(-leftPos,-topPos,0);
+            guide.render(g,font,mouseX,mouseY);
+            g.pose().popPose();
+            return;
+        }
         int mx = mouseX - leftPos, my = mouseY - topPos;
         IndustrialUi.label(g, font, title, 28, 10, 155, CASE);
         g.drawString(font, "OA / MC-06", 185, 10, CASE, false);
@@ -46,7 +59,6 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
             case 0 -> profile(g);
             case 1 -> training(g);
             case 2 -> archive(g);
-            case 3 -> handbook(g, mx, my);
             case 4 -> storage(g);
         }
         for (int i = 0; i < TABS; i++) {
@@ -95,45 +107,48 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
 
     private void training(GuiGraphics g) {
         int level = menu.level();
-        if (level == NitrogenAbility.MAX_LEVEL) {
-            g.drawString(font, t("complete"), 25, 51, INK, false);
-        } else {
-            IndustrialUi.label(g, font, t("next", t("level." + (level + 1))), 25, 51, 214, INK);
+        right(g, Component.literal("Lv. " + level), 52, MID);
+        if (level == 0) {
+            IndustrialUi.label(g,font,t("prep"),25,52,160,INK);
+            boolean read=(menu.archives() & DevelopmentProgress.DARK_MAY)!=0;
+            g.renderItem(ModItems.COMPUTER.get().getDefaultInstance(),24,67);
+            g.renderItem(ModItems.DEVELOPER.get().getDefaultInstance(),24,88);
+            task(g,read,menu.research()!=0 && !read ? t("study") : t("download"),71);
+            task(g,menu.carryingDeveloper(),t("recover"),92);
+            paragraph(g,t(read ? "recovered_hint" : "prep_hint"),113);
+            return;
         }
-        var hint = level == 5 ? t("optional") : t("pending");
-        if (minecraft.player != null && minecraft.player.isCreative()) hint = t("creative");
-        IndustrialUi.label(g, font, hint, 25, 66, 214, MID);
-        int y = 82;
-        for (var skill : DevelopmentProgress.Skill.values()) {
-            String name = skill.name().toLowerCase(Locale.ROOT);
-            boolean unlocked = level >= skill.level;
-            String mark = !unlocked ? "-" : (skill.flag & menu.skills()) != 0 ? "+" : " ";
-            g.drawString(font, "[" + mark + "]", 25, y, MID, false);
-            IndustrialUi.label(g, font, t("task." + name), 47, y, 155, unlocked ? INK : MID);
-            right(g, Component.literal("Lv." + skill.level), y, MID);
-            y += 15;
+        var skill=DevelopmentProgress.Skill.current(level);
+        if (skill==null) {
+            IndustrialUi.label(g,font,t("complete"),25,52,160,INK);
+            paragraph(g,t("optional"),78);
+            return;
         }
+        IndustrialUi.label(g,font,t("level."+level),25,52,160,INK);
+        boolean done=(skill.flag & menu.skills())!=0;
+        var text=t("task."+skill.name().toLowerCase(Locale.ROOT));
+        task(g,done,text,73);
+        if (skill==DevelopmentProgress.Skill.FLIGHT && !done)
+            right(g,Component.literal(menu.flightBlocks()+" / 48"),73,MID);
+        g.drawString(font,t("mastery"),25,93,MID,false);
+        right(g,Component.literal(menu.mastery()+" / 100"),93,INK);
+        g.fill(25,105,239,110,0xff96b373);
+        g.fill(25,105,25+214*menu.mastery()/100,110,INK);
+        boolean creative=minecraft.player!=null && minecraft.player.isCreative();
+        paragraph(g,t(creative ? "creative" : menu.mastery()==100 ? "pending" : "practice"),119);
+    }
+
+    private void task(GuiGraphics g,boolean done,Component label,int y) {
+        int x=menu.level()==0 ? 45 : 25;
+        g.drawString(font,done ? "[+]" : "[ ]",x,y,done ? 0xff206249 : MID,false);
+        int end=menu.level()==4 && !done ? 192 : 239;
+        IndustrialUi.label(g,font,label,x+20,y,end-x-20,INK);
     }
 
     private void archive(GuiGraphics g) {
         boolean known = ((menu.archives() | menu.research()) & DevelopmentProgress.DARK_MAY) != 0;
         g.drawString(font, t(known ? "may" : "locked"), 25, 53, INK, false);
         paragraph(g, t(known ? "may_text" : "locked_text"), 72);
-    }
-
-    private void handbook(GuiGraphics g, int mx, int my) {
-        IndustrialUi.label(g, font, t("guide." + guide), 25, 52, 214, INK);
-        if (guide == 0) {
-            paragraph(g, t("help.0", ClientSetup.TOGGLE_ABILITY_KEY.getTranslatedKeyMessage(),
-                    ClientSetup.BURST_KEY.getTranslatedKeyMessage()), 68);
-        } else {
-            paragraph(g, t("help." + guide), 68);
-        }
-        for (int x = 25; x <= 217; x += 192) {
-            g.fill(x, 127, x + 22, 141, over(mx, my, x, 127, 22, 14) ? MID : INK);
-            g.drawString(font, x == 25 ? "<" : ">", x + 8, 130, LIGHT, false);
-        }
-        IndustrialUi.center(g, font, Component.literal((guide + 1) + " / 4"), 132, 130, INK);
     }
 
     private void storage(GuiGraphics g) {
@@ -157,6 +172,10 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (tab==3) {
+            select(guide.click(x,y,button));
+            return true;
+        }
         int mx = (int) x - leftPos, my = (int) y - topPos;
         if (button == 0) {
             for (int i = 0; i < TABS; i++) {
@@ -165,17 +184,29 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
                     return true;
                 }
             }
-            if (tab == 3 && (over(mx, my, 25, 127, 22, 14) || over(mx, my, 217, 127, 22, 14))) {
-                guide = Math.floorMod(guide + (mx < 132 ? -1 : 1), 4);
-                return true;
-            }
         }
         return super.mouseClicked(x, y, button);
+    }
+
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
+        if (tab==3 && button==0) { guide.drag(x,y); return true; }
+        return super.mouseDragged(x,y,button,dx,dy);
+    }
+
+    @Override public boolean mouseReleased(double x,double y,int button) {
+        if (tab==3 && button==0) { guide.release(x,y); return true; }
+        return super.mouseReleased(x,y,button);
+    }
+
+    @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if (tab==3 && key==org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && guide.back()) return true;
+        return super.keyPressed(key,scan,modifiers);
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         if (vertical == 0) return false;
+        if (tab==3) { guide.wheel(x,y,vertical); return true; }
         select(tab + (vertical < 0 ? 1 : -1));
         return true;
     }

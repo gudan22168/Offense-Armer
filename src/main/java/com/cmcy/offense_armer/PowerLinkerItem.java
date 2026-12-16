@@ -30,6 +30,14 @@ public class PowerLinkerItem extends Item {
     }
 
     @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext ctx) {
+        // Select or bind before the machine can consume the click to open its UI.
+        var state=ctx.getLevel().getBlockState(ctx.getClickedPos());
+        return state.is(ModBlocks.GEOTHERMAL_PLANT.get()) || state.is(ModBlocks.POD.get())
+                ? useOn(ctx) : InteractionResult.PASS;
+    }
+
+    @Override
     public InteractionResult useOn(UseOnContext ctx) {
         Level level = ctx.getLevel();
         BlockPos pos = ctx.getClickedPos();
@@ -59,8 +67,8 @@ public class PowerLinkerItem extends Item {
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
 
-        // Shift+右键设备：连接
-        if (player.isShiftKeyDown()) {
+        // The entire pod is a single endpoint. Other mods retain sneak-to-bind.
+        if (player.isShiftKeyDown() || state.is(ModBlocks.POD.get())) {
             if (!level.isClientSide()) {
                 handleLink(player, stack, pos, level);
             }
@@ -90,7 +98,7 @@ public class PowerLinkerItem extends Item {
         BlockPos devicePos = resolveTarget(level, clickedPos);
         double range = Config.geoWirelessRadius;
         if (plantPos.distSqr(devicePos) > range * range) {
-            player.displayClientMessage(Component.translatable("message.offense_armer.linker_too_far"), true);
+            player.displayClientMessage(Component.translatable("message.offense_armer.linker_too_far", (int) Math.ceil(Math.sqrt(plantPos.distSqr(devicePos))), Config.geoWirelessRadius), true);
             return;
         }
         if (!level.hasChunkAt(plantPos) || !level.hasChunkAt(devicePos)

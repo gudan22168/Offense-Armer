@@ -19,7 +19,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** 卡片只携带可共享的研究数据，个人训练记录始终取自当前持有者。 */
+/** 保留原 memory_card 注册名以兼容旧存档。终端只携带可共享的研究数据，个人训练记录始终取自当前持有者。 */
 public final class MemoryCardItem extends Item {
     static final DeferredRegister<DataComponentType<?>> COMPONENTS =
             DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Offense_armer.MODID);

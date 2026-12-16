@@ -360,7 +360,7 @@ def underground():
     for z in (7,19):
         for x in range(8,35):
             if z==19 and x in (20,21,22):continue
-            setb(x,-5,z,'lab_railing',east=x not in (19,34),west=x not in (8,23),
+            setb(x,-5,z,'lab_railing',east=x!=34 and (z!=19 or x!=19),west=x!=8 and (z!=19 or x!=23),
                  north=z==19 and x in (8,19,23,34),south=z==7 and x in (8,34))
     for x in (8,34):
         for z in range(8,19):setb(x,-5,z,'lab_railing',north=True,south=True)

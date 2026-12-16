@@ -53,6 +53,46 @@ public class DevelopmentTests {
     }
 
     @GameTest(template = "test_empty")
+    public static void milestoneChat(GameTestHelper test) {
+        var messages=new java.util.ArrayList<String>();
+        var user=new FakePlayer(test.getLevel(),new GameProfile(UUID.randomUUID(),"TrainingChat")) {
+            @Override public void sendSystemMessage(net.minecraft.network.chat.Component text) {
+                messages.add(text.getString());
+            }
+        };
+        var ability = new NitrogenAbility(2,80,true);
+        ability.setActive(true);
+        user.setGameMode(GameType.SURVIVAL);
+        messages.clear();
+        AbilityTraining.award(user,ability,Skill.GUARD,UUID.randomUUID());
+        test.assertTrue(messages.isEmpty(),"Lower-level skill triggered an alert");
+        AbilityTraining.award(user,ability,Skill.INTERCEPT,UUID.randomUUID());
+        test.assertTrue(messages.size()==1,"First completion missing");
+        long now=user.level().getGameTime();
+        for (int i=0;i<10;i++) {
+            ability.progress().practice(Skill.INTERCEPT,now-700,UUID.randomUUID());
+            AbilityTraining.award(user,ability,Skill.INTERCEPT,UUID.randomUUID());
+        }
+        test.assertTrue(ability.progress().mastery()==100 && messages.size()==2,"Unexpected repeat or missing max alert");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void currentStageOnly(GameTestHelper test) {
+        test.assertTrue(Skill.current(0)==null && Skill.current(5)==null, "Training outside active levels");
+        for (var skill : Skill.values()) {
+            test.assertTrue(Skill.current(skill.level)==skill,"Incorrect stage assignment");
+        }
+        var p=new DevelopmentProgress();
+        p.travel(13.5);
+        p.travel(14);
+        test.assertTrue(p.flightBlocks()==27,"Flight counter");
+        p.resetStage();
+        test.assertTrue(p.flightBlocks()==0,"Old counter");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
     public static void trainingGates(GameTestHelper test) {
         var ability = new NitrogenAbility(0, 80, false);
         test.assertTrue(ability.tryDevelop(1) && !ability.tryDevelop(2) && !ability.tryDevelop(3), "Skipped gate");

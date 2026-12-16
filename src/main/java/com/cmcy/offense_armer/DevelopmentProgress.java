@@ -15,6 +15,11 @@ final class DevelopmentProgress {
         final int points;
         final int flag;
 
+        static Skill current(int level) {
+            for (var skill : values()) if (skill.level==level) return skill;
+            return null;
+        }
+
         Skill(int level, int points, int flag) {
             this.level = level;
             this.points = points;
@@ -50,6 +55,7 @@ final class DevelopmentProgress {
 
     int mastery() { return mastery; }
     int skills() { return skills; }
+    int flightBlocks() { return (int)distance; }
     int archives() { return archives; }
 
     void readArchive(int card) {
