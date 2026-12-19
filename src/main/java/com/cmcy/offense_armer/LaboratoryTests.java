@@ -297,13 +297,14 @@ public class LaboratoryTests {
         var tank=placePod(t,p);
         var animal=t.spawn(net.minecraft.world.entity.EntityType.PIG,p.relative(tank.getBlockState().getValue(CryoPod.FACING)));
         animal.setNoAi(true);
+        animal.setSilent(true);
         animal.setNoGravity(true);
         tank.power().receiveEnergy(500,false);
         tank.fillBottle();
         t.runAtTickTime(9,() -> {
             t.assertTrue(tank.occupant()==animal,"Automatic capture failed");
             t.getLevel().destroyBlock(t.absolutePos(p).above(),false);
-            t.assertTrue(animal.isAlive() && !animal.isPassenger() && animal.isNoAi(),"Demolition or AI restore failed");
+            t.assertTrue(animal.isAlive() && !animal.isPassenger() && animal.isNoAi() && animal.isSilent(),"Demolition or AI restore failed");
             t.succeed();
         });
     }
@@ -318,7 +319,7 @@ public class LaboratoryTests {
         t.assertTrue(tank.enter(animal),"Entry denied");
         tank.tick();
         tank.tick();
-        t.assertTrue(!animal.isPassenger() && tank.cooldown>0 && tank.integrity==100,"Power loss did not release");
+        t.assertTrue(!animal.isPassenger() && !animal.isSilent() && tank.cooldown>0 && tank.integrity==100,"Power loss did not release");
         t.succeed();
     }
 
@@ -331,9 +332,10 @@ public class LaboratoryTests {
         tank.power().receiveEnergy(500,false);
         tank.fillBottle();
         t.assertTrue(tank.enter(user),"Player entry");
+        t.assertTrue(!user.isSilent(),"Muted a player");
         tank.schedule(300);
         user.stopRiding();
-        t.assertTrue(!user.isPassenger() && tank.timer==-1 && tank.cooldown>0,"Player exit blocked");
+        t.assertTrue(!user.isPassenger() && !user.isSilent() && tank.timer==-1 && tank.cooldown>0,"Player exit blocked");
         t.succeed();
     }
 
@@ -356,6 +358,61 @@ public class LaboratoryTests {
     }
 
     @GameTest(template = "test_empty")
+    public static void podSilenceAndReload(GameTestHelper t) {
+        var p=new BlockPos(1,1,1);
+        var tank=placePod(t,p);
+        var pig=t.spawn(net.minecraft.world.entity.EntityType.PIG,p.south());
+        pig.setNoAi(false);
+        pig.setSilent(false);
+        tank.power().receiveEnergy(500,false);
+        tank.fillBottle();
+        t.assertTrue(tank.enter(pig) && pig.isSilent() && pig.isNoAi(),"Containment flags");
+        var seat=(LabSeat)pig.getVehicle();
+        // Some mobs reset their AI and audio flags during initialization.
+        pig.setNoAi(false);
+        pig.setSilent(false);
+        seat.tick();
+        t.assertTrue(pig.isSilent() && pig.isNoAi(),"Suppression lost during containment");
+        var tag=new net.minecraft.nbt.CompoundTag();
+        t.assertTrue(seat.save(tag),"Passenger save");
+        tank.release(false);
+        t.assertTrue(!pig.isSilent() && !pig.isNoAi(),"Changed state after release");
+        var copy=(LabSeat)net.minecraft.world.entity.EntityType.loadEntityRecursive(tag,t.getLevel(),e->e);
+        t.assertTrue(copy!=null && copy.getFirstPassenger() instanceof net.minecraft.world.entity.Mob,"No saved mob");
+        var rider=(net.minecraft.world.entity.Mob)copy.getFirstPassenger();
+        t.assertTrue(rider.isNoAi() && rider.isSilent(),"Reloaded mob not dormant");
+        rider.stopRiding();
+        t.assertTrue(!rider.isSilent() && !rider.isNoAi(),"Lost original state during reload");
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void podLiquidAnimation(GameTestHelper t) {
+        var p=new BlockPos(1,1,1);
+        var tank=placePod(t,p);
+        var registry=t.getLevel().registryAccess();
+        var visual=new CryoTank(t.absolutePos(p),tank.getBlockState());
+        var pig=t.spawn(net.minecraft.world.entity.EntityType.PIG,p.south());
+        tank.power().receiveEnergy(500,false);
+        for (int i=0;i<8;i++) tank.fillBottle();
+        t.assertTrue(tank.visualLevel()==0 && tank.enter(pig),"Open chamber must be dry");
+        visual.handleUpdateTag(tank.getUpdateTag(registry),registry);
+        for (int i=0;i<32;i++) visual.animate();
+        t.assertTrue(visual.chamberFill(1)==.5f && tank.liquid.getFluidAmount()==2000,"Half fill mismatch");
+        tank.liquid.drain(1000,net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        visual.handleUpdateTag(tank.getUpdateTag(registry),registry);
+        visual.animate();
+        t.assertTrue(visual.chamberFill(.5f)>.25f && visual.chamberFill(.5f)<.5f,"Fill snapped to new value");
+        for (int i=0;i<8;i++) visual.animate();
+        t.assertTrue(visual.chamberFill(1)==.25f,"Pipe transfer not reflected");
+        tank.release(true);
+        visual.handleUpdateTag(tank.getUpdateTag(registry),registry);
+        for (int i=0;i<16;i++) visual.animate();
+        t.assertTrue(visual.chamberFill(1)==0 && tank.liquid.getFluidAmount()==1000,"Visual drain consumed coolant");
+        t.succeed();
+    }
+
+    @GameTest(template = "test_empty")
     public static void cryoCycle(GameTestHelper t) {
         var level=t.getLevel();
         var p=new BlockPos(1,1,1);
@@ -369,10 +426,10 @@ public class LaboratoryTests {
         t.assertTrue(energy!=null && fluid!=null && energy.receiveEnergy(500,false)==500,"Missing capabilities");
         t.assertTrue(!fluid.isFluidValid(0,new net.neoforged.neoforge.fluids.FluidStack(
                 net.minecraft.world.level.material.Fluids.WATER,250)),"Water accepted");
-        t.assertTrue(tank.fillBottle() && tank.enter(cow) && cow.isNoAi() && cow.isPassenger(),"Entry");
+        t.assertTrue(tank.fillBottle() && tank.enter(cow) && cow.isSilent() && cow.isNoAi() && cow.isPassenger(),"Entry");
         tank.schedule(1);
         for (int i=0;i<20;i++) tank.tick();
-        t.assertTrue(!cow.isPassenger() && !cow.isNoAi() && cow.hasEffect(FreezingEffect.FREEZING)
+        t.assertTrue(!cow.isPassenger() && !cow.isSilent() && !cow.isNoAi() && cow.hasEffect(FreezingEffect.FREEZING)
                 && !tank.enter(cow),"Thaw failed");
         level.destroyBlock(abs.above(),false);
         t.assertTrue(level.isEmptyBlock(abs) && level.isEmptyBlock(abs.above(2)),"Orphan pod");

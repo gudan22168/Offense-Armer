@@ -32,13 +32,27 @@ public final class CryoTank extends BlockEntity {
     private final Battery battery=new Battery();
     IEnergyStorage power() { return battery; }
     final FluidTank liquid=new FluidTank(VOLUME,f -> f.is(CryoFluid.LIQUID.get())) {
-        @Override protected void onContentsChanged() { setChanged(); }
+        @Override protected void onContentsChanged() {
+            setChanged();
+            if (closed && level!=null && !level.isClientSide) syncChamber();
+        }
     };
     int integrity=100, timer=-1, cooldown;
     private int running, emptyTicks;
     private boolean closed;
     private LabSeat seat;
     float slide=1, previousSlide=1;
+    private float fill, previousFill;
+    private int lastVisual=-1;
+
+    // Keep the real fluid handler and the visual chamber separate. Only 64 fill steps go over the wire.
+    int visualLevel() {
+        return closed ? Math.ceilDiv(liquid.getFluidAmount()*64,VOLUME) : 0;
+    }
+
+    float chamberFill(float partial) {
+        return previousFill + (fill-previousFill)*partial;
+    }
 
     CryoTank(BlockPos p, BlockState s) { super(ModBlocks.POD_BE.get(),p,s); }
 
@@ -93,14 +107,30 @@ public final class CryoTank extends BlockEntity {
         if (value==closed) return;
         closed=value;
         setChanged();
+        lastVisual=-1; // Opening an empty pod must also be sent.
+        syncChamber();
+    }
+
+    private void syncChamber() {
+        int next=visualLevel();
+        if (lastVisual==next) return;
+        lastVisual=next;
         var s=level.getBlockState(worldPosition);
         if (s.is(ModBlocks.POD.get())) level.sendBlockUpdated(worldPosition,s,s,2);
     }
 
+    private int targetVisual;
+    void animate() {
+        previousSlide=slide;
+        slide=Math.clamp(slide+(closed ? -.07f : .07f),0f,1f);
+        previousFill=fill;
+        float target=closed && slide<.55f ? targetVisual/64f : 0;
+        fill+=Math.clamp(target-fill,-.125f,.05f);
+    }
+
     void tick() {
         if (level.isClientSide) {
-            previousSlide=slide;
-            slide=Math.clamp(slide+(closed ? -.07f : .07f),0f,1f);
+            animate();
             return;
         }
         if (cooldown>0) { cooldown--; setChanged(); }
@@ -163,6 +193,11 @@ public final class CryoTank extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag n, HolderLookup.Provider lookup) {
         super.loadAdditional(n,lookup);
+        if (n.contains("Chamber")) {
+            closed=n.getBoolean("Closed");
+            targetVisual=Math.clamp(n.getInt("Chamber"),0,64);
+            return;
+        }
         battery.restore(n.getInt("Energy"));
         int amount=Math.clamp(n.getInt("Liquid"),0,VOLUME);
         liquid.setFluid(amount==0 ? FluidStack.EMPTY : new FluidStack(CryoFluid.LIQUID.get(),amount));
@@ -175,6 +210,7 @@ public final class CryoTank extends BlockEntity {
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
         var n=new CompoundTag();
         n.putBoolean("Closed",closed);
+        n.putInt("Chamber",visualLevel());
         return n;
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {

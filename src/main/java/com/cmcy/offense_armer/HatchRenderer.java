@@ -19,6 +19,7 @@ final class HatchRenderer implements BlockEntityRenderer<CryoTank> {
         pose.pushPose();
         pose.translate(.5,.17,.5);
         pose.mulPose(Axis.YP.rotationDegrees(180-state.getValue(CryoPod.FACING).toYRot()));
+        ChamberRenderer.render(t,partial,pose,buffer,light);
         // Two rigid panes ride in separate tracks. The lower pane catches the upper half way.
         for (int i=0;i<2;i++) {
             pose.pushPose();

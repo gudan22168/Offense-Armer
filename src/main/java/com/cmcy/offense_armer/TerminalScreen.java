@@ -1,14 +1,20 @@
 package com.cmcy.offense_armer;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.Locale;
 
-public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> {
+/** A read-only terminal has no item slots. Keep the network menu without advertising a container to JEI. */
+public final class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
+    private final TerminalMenu menu;
+    private static final int WIDTH=264, HEIGHT=192;
+    private int leftPos, topPos;
     private static final ResourceLocation PANEL =
             ResourceLocation.fromNamespaceAndPath(Offense_armer.MODID, "textures/gui/terminal.png");
     private static final int INK = 0xFF213927;
@@ -20,14 +26,33 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
     private final TerminalGuide guide = new TerminalGuide();
 
     public TerminalScreen(TerminalMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
+        super(title);
+        this.menu=menu;
         tab = menu.startInArchive ? 2 : 0;
-        imageWidth = 264;
-        imageHeight = 192;
+    }
+
+    @Override public TerminalMenu getMenu() { return menu; }
+    @Override public boolean isPauseScreen() { return false; }
+
+    @Override public void onClose() {
+        if (minecraft.player != null && minecraft.player.containerMenu == menu) minecraft.player.closeContainer();
+        else super.onClose();
+    }
+
+    @Override public void removed() {
+        if (minecraft.player != null) menu.removed(minecraft.player);
+        super.removed();
+    }
+
+    @Override public void tick() {
+        if (minecraft.player == null || minecraft.player.containerMenu != menu
+                || !minecraft.player.isAlive() || minecraft.player.isRemoved()) onClose();
     }
 
     @Override protected void init() {
         super.init();
+        leftPos=(width-WIDTH)/2;
+        topPos=(height-HEIGHT)/2;
         guide.layout(width,height);
     }
 
@@ -35,21 +60,20 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
         return Component.translatable("terminal.offense_armer." + key, args);
     }
 
-    @Override
-    protected void renderBg(GuiGraphics g, float delta, int mx, int my) {
-        if (tab == 3) return;
-        g.blit(PANEL, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
-    }
-
-    @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        renderTransparentBackground(g);
         if (tab == 3) {
-            g.pose().pushPose();
-            g.pose().translate(-leftPos,-topPos,0);
             guide.render(g,font,mouseX,mouseY);
-            g.pose().popPose();
             return;
         }
+        g.blit(PANEL,leftPos,topPos,0,0,WIDTH,HEIGHT,WIDTH,HEIGHT);
+        g.pose().pushPose();
+        g.pose().translate(leftPos,topPos,0);
+        renderPanel(g,mouseX,mouseY);
+        g.pose().popPose();
+    }
+
+    private void renderPanel(GuiGraphics g,int mouseX,int mouseY) {
         int mx = mouseX - leftPos, my = mouseY - topPos;
         IndustrialUi.label(g, font, title, 28, 10, 155, CASE);
         g.drawString(font, "OA / MC-06", 185, 10, CASE, false);
@@ -200,6 +224,10 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
 
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         if (tab==3 && key==org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && guide.back()) return true;
+        if (minecraft.options.keyInventory.isActiveAndMatches(InputConstants.getKey(key,scan))) {
+            onClose();
+            return true;
+        }
         return super.keyPressed(key,scan,modifiers);
     }
 

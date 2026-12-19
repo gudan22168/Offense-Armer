@@ -44,21 +44,45 @@ public final class LabSeat extends Entity {
             return false;
         }
         seat.positionRider(who);
-        if (who instanceof Mob mob && !mob.isNoAi()) {
-            seat.restoreAI = true;
-            mob.setNoAi(true);
-            mob.getNavigation().stop();
-            mob.setYRot(facing.toYRot());
-            mob.setYBodyRot(facing.toYRot());
-            mob.setYHeadRot(facing.toYRot());
+        if (l.getBlockEntity(p) instanceof CryoTank) {
+            seat.suppress(who);
+            if (who instanceof Mob mob) {
+                mob.setYRot(facing.toYRot());
+                mob.setYBodyRot(facing.toYRot());
+                mob.setYHeadRot(facing.toYRot());
+            }
         }
         return true;
     }
 
-    private boolean restoreAI;
+    // These flags belong to this ride, not the tank. Save the original state alongside the passenger.
+    private boolean captured, restoreAI, restoreVoice;
+    private void suppress(Entity rider) {
+        if (rider instanceof Player || !(rider instanceof LivingEntity)) return;
+        if (!captured) {
+            // A 7D seat may already have disabled AI, with RestoreAI stored on the seat.
+            restoreAI |= rider instanceof Mob mob && !mob.isNoAi();
+            restoreVoice = !rider.isSilent();
+            captured = true;
+        }
+        if (!rider.isSilent()) rider.setSilent(true);
+        if (rider instanceof Mob mob) {
+            if (!mob.isNoAi()) mob.setNoAi(true);
+            if (!mob.getNavigation().isDone()) mob.getNavigation().stop();
+        }
+    }
+
     @Override protected void defineSynchedData(SynchedEntityData.Builder b) {}
-    @Override protected void addAdditionalSaveData(CompoundTag n) { n.putBoolean("RestoreAI",restoreAI); }
-    @Override protected void readAdditionalSaveData(CompoundTag n) { restoreAI = n.getBoolean("RestoreAI"); }
+    @Override protected void addAdditionalSaveData(CompoundTag n) {
+        n.putBoolean("Captured",captured);
+        n.putBoolean("RestoreAI",restoreAI);
+        n.putBoolean("RestoreVoice",restoreVoice);
+    }
+    @Override protected void readAdditionalSaveData(CompoundTag n) {
+        captured=n.getBoolean("Captured");
+        restoreAI=n.getBoolean("RestoreAI");
+        restoreVoice=n.getBoolean("RestoreVoice");
+    }
     @Override public boolean shouldRiderSit() { return level().getBlockState(blockPosition()).is(LabDecor.CHAIR.get()); }
 
     @Override protected void positionRider(Entity rider, MoveFunction move) {
@@ -81,8 +105,11 @@ public final class LabSeat extends Entity {
     @Override protected void removePassenger(Entity rider) {
         super.removePassenger(rider);
         if (!level().isClientSide && getRemovalReason()!=RemovalReason.UNLOADED_TO_CHUNK) {
-            if (restoreAI && rider instanceof Mob mob) mob.setNoAi(false);
-            restoreAI = false;
+            if (!(rider instanceof Player)) {
+                if (captured) rider.setSilent(!restoreVoice);
+                if ((captured || restoreAI) && rider instanceof Mob mob) mob.setNoAi(!restoreAI);
+            }
+            captured = restoreAI = restoreVoice = false;
             if (level().getBlockEntity(blockPosition()) instanceof CryoTank tank) tank.afterExit();
         }
     }
@@ -90,9 +117,13 @@ public final class LabSeat extends Entity {
     @Override public void tick() {
         super.tick();
         if (level().isClientSide) return;
-        if (!isVehicle() || (!shouldRiderSit() && !(level().getBlockEntity(blockPosition()) instanceof CryoTank))) {
+        boolean pod = level().getBlockEntity(blockPosition()) instanceof CryoTank;
+        if (!isVehicle() || (!pod && !shouldRiderSit())) {
             ejectPassengers();
             discard();
+        } else if (pod) {
+            // A mob can change its flags after spawning, or arrive from a saved passenger list.
+            suppress(getFirstPassenger());
         }
     }
 }
