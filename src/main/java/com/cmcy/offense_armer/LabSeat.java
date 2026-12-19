@@ -83,6 +83,16 @@ public final class LabSeat extends Entity {
         restoreAI=n.getBoolean("RestoreAI");
         restoreVoice=n.getBoolean("RestoreVoice");
     }
+    public static float scanPose(LivingEntity rider,float partial) {
+        if (rider.getVehicle() instanceof LabSeat seat &&
+                seat.level().getBlockEntity(seat.blockPosition()) instanceof CryoTank tank && tank.developer()
+                && tank.development.started>=0) {
+            float ticks=(seat.level().getGameTime()-tank.development.started)+partial;
+            return Math.clamp(Math.min(ticks,PodDevelopment.DURATION-ticks)/14,0f,1f);
+        }
+        return 0;
+    }
+
     @Override public boolean shouldRiderSit() { return level().getBlockState(blockPosition()).is(LabDecor.CHAIR.get()); }
 
     @Override protected void positionRider(Entity rider, MoveFunction move) {

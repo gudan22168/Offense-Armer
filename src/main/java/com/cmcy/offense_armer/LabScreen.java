@@ -50,7 +50,6 @@ public final class LabScreen extends AbstractContainerScreen<LabConsole> {
                 if (lit) g.fill(x+13,y+9,x+16,y+20,INK);
             }
             g.drawString(font,text("goal"),152,38,GREEN,false);
-            g.drawWordWrap(font,text("rule"),152,57,92,INK);
             g.drawString(font,text("moves",menu.value(1)),152,121,INK,false);
             key(g,16,text("reset"),152,147,89,mx,my,true);
             return;

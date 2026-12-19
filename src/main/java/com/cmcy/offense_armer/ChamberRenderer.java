@@ -19,6 +19,10 @@ final class ChamberRenderer {
     static void render(CryoTank tank, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         float amount=tank.chamberFill(partial);
         if (amount<=0 || tank.getLevel()==null) return;
+        boolean serum=tank.developer();
+        int tint=serum ? 0x55ff2037 : SIDE;
+        int surface=serum ? 0xbdff4350 : SURFACE;
+        int rim=serum ? 0xf5ff9e94 : EDGE;
         var fluid=IClientFluidTypeExtensions.of(CryoFluid.TYPE.get());
         var sprite=Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(fluid.getStillTexture());
         var out=buffers.getBuffer(Sheets.translucentCullBlockSheet());
@@ -31,23 +35,25 @@ final class ChamberRenderer {
         pose.scale(1f/16,1f/16,1f/16);
         var m=pose.last();
         // Four side walls face outward. The glass and the moving water never share a plane.
-        wall(out,m,sprite,light,LEFT,FRONT,RIGHT,FRONT,BASE,a,b,0,-1,SIDE);
-        wall(out,m,sprite,light,RIGHT,BACK,LEFT,BACK,BASE,b,a,0,1,SIDE);
-        wall(out,m,sprite,light,LEFT,BACK,LEFT,FRONT,BASE,a,a,-1,0,SIDE);
-        wall(out,m,sprite,light,RIGHT,FRONT,RIGHT,BACK,BASE,b,b,1,0,SIDE);
-        vertex(out,m,light,LEFT,a,FRONT,sprite.getU0(),sprite.getV0(),0,1,0,SURFACE);
-        vertex(out,m,light,LEFT,a,BACK,sprite.getU0(),sprite.getV1(),0,1,0,SURFACE);
-        vertex(out,m,light,RIGHT,b,BACK,sprite.getU1(),sprite.getV1(),0,1,0,SURFACE);
-        vertex(out,m,light,RIGHT,b,FRONT,sprite.getU1(),sprite.getV0(),0,1,0,SURFACE);
+        wall(out,m,sprite,light,LEFT,FRONT,RIGHT,FRONT,BASE,a,b,0,-1,tint);
+        wall(out,m,sprite,light,RIGHT,BACK,LEFT,BACK,BASE,b,a,0,1,tint);
+        wall(out,m,sprite,light,LEFT,BACK,LEFT,FRONT,BASE,a,a,-1,0,tint);
+        wall(out,m,sprite,light,RIGHT,FRONT,RIGHT,BACK,BASE,b,b,1,0,tint);
+        // The subject sees the inside of the liquid through the front window as the level rises.
+        if (serum) wall(out,m,sprite,light,RIGHT,FRONT,LEFT,FRONT,BASE,b,a,0,1,0x35ff3440);
+        vertex(out,m,light,LEFT,a,FRONT,sprite.getU0(),sprite.getV0(),0,1,0,surface);
+        vertex(out,m,light,LEFT,a,BACK,sprite.getU0(),sprite.getV1(),0,1,0,surface);
+        vertex(out,m,light,RIGHT,b,BACK,sprite.getU1(),sprite.getV1(),0,1,0,surface);
+        vertex(out,m,light,RIGHT,b,FRONT,sprite.getU1(),sprite.getV0(),0,1,0,surface);
         if (amount>.012f)
-            wall(out,m,sprite,light,LEFT,FRONT-.05f,RIGHT,FRONT-.05f,top-.24f,a,b,0,-1,EDGE);
+            wall(out,m,sprite,light,LEFT,FRONT-.05f,RIGHT,FRONT-.05f,top-.24f,a,b,0,-1,rim);
         // Keep the bubbles on either side so that the occupant's face stays readable.
         for (int i=0;i<9 && amount>.045f;i++) {
             float phase=Mth.frac(time/(40+10*(i%3)) + i*.379f);
             float y=BASE+.05f+phase*(top-BASE-.9f);
             float x=(i%2==0 ? 3.5f : 12.5f)+.55f*Mth.sin(phase*10+i*4);
             float r=.12f+.052f*(i%3);
-            wall(out,m,sprite,light,x-r,FRONT-.10f,x+r,FRONT-.10f,y,y+2*r,y+2*r,0,-1,0xacdeffff);
+            wall(out,m,sprite,light,x-r,FRONT-.10f,x+r,FRONT-.10f,y,y+2*r,y+2*r,0,-1,serum ? 0xdcffd6c1 : 0xacdeffff);
         }
         pose.popPose();
     }

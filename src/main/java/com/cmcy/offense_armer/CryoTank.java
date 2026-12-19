@@ -27,11 +27,22 @@ public final class CryoTank extends BlockEntity {
             return used;
         }
         void restore(int n) { energy=Math.clamp(n,0,CAPACITY); }
-        void spend() { energy-=2; }
+        boolean spend(int cost) { if (energy<cost) return false; energy-=cost; return true; }
     }
     private final Battery battery=new Battery();
     IEnergyStorage power() { return battery; }
+    final PodDevelopment development=new PodDevelopment(this);
+    boolean developer() { return getBlockState().getValue(CryoPod.DEVELOP); }
+    boolean closed() { return closed; }
+    boolean spend(int cost) {
+        if (!battery.spend(cost)) return false;
+        setChanged();
+        return true;
+    }
     final FluidTank liquid=new FluidTank(VOLUME,f -> f.is(CryoFluid.LIQUID.get())) {
+        @Override public int fill(FluidStack fluid,FluidAction action) {
+            return developer() ? 0 : super.fill(fluid,action);
+        }
         @Override protected void onContentsChanged() {
             setChanged();
             if (closed && level!=null && !level.isClientSide) syncChamber();
@@ -47,6 +58,7 @@ public final class CryoTank extends BlockEntity {
 
     // Keep the real fluid handler and the visual chamber separate. Only 64 fill steps go over the wire.
     int visualLevel() {
+        if (developer() && development.charged()) return closed ? 64 : 9;
         return closed ? Math.ceilDiv(liquid.getFluidAmount()*64,VOLUME) : 0;
     }
 
@@ -72,7 +84,7 @@ public final class CryoTank extends BlockEntity {
     }
 
     boolean enter(LivingEntity living) {
-        if (cooldown>0 || battery.getEnergyStored()<2 || liquid.isEmpty() || integrity<=0 || occupant()!=null
+        if (developer() || cooldown>0 || battery.getEnergyStored()<2 || liquid.isEmpty() || integrity<=0 || occupant()!=null
                 || !LabSeat.mount(level,worldPosition,living,getBlockState().getValue(CryoPod.FACING))) return false;
         seat=LabSeat.at(level,worldPosition);
         setClosed(true);
@@ -80,12 +92,13 @@ public final class CryoTank extends BlockEntity {
     }
 
     void schedule(int seconds) {
-        if (seconds>=0 && occupant()==null) return;
+        if (developer() || seconds>=0 && occupant()==null) return;
         timer=seconds<0 ? -1 : seconds*20;
         setChanged();
     }
 
     void afterExit() {
+        development.abort();
         timer=-1;
         emptyTicks=0;
         cooldown=100;
@@ -103,7 +116,13 @@ public final class CryoTank extends BlockEntity {
         afterExit();
     }
 
-    private void setClosed(boolean value) {
+    void refreshChamber() {
+        setChanged();
+        lastVisual=-1;
+        syncChamber();
+    }
+
+    void setClosed(boolean value) {
         if (value==closed) return;
         closed=value;
         setChanged();
@@ -124,8 +143,8 @@ public final class CryoTank extends BlockEntity {
         previousSlide=slide;
         slide=Math.clamp(slide+(closed ? -.07f : .07f),0f,1f);
         previousFill=fill;
-        float target=closed && slide<.55f ? targetVisual/64f : 0;
-        fill+=Math.clamp(target-fill,-.125f,.05f);
+        float target=closed && slide<.55f ? targetVisual/64f : development.charged() ? 9f/64 : 0;
+        fill+=Math.clamp(target-fill,-.125f,developer() ? .025f : .05f);
     }
 
     void tick() {
@@ -147,6 +166,7 @@ public final class CryoTank extends BlockEntity {
             }
         }
         var who=occupant();
+        if (developer()) { development.tick(who); return; }
         if (who==null) {
             if (closed && ++emptyTicks<40) return; // Entity chunks can finish loading after block ticks begin.
             if (closed) afterExit();
@@ -165,7 +185,7 @@ public final class CryoTank extends BlockEntity {
         emptyTicks=0;
         if (!powered || timer==0) { release(true); return; }
         setClosed(true);
-        battery.spend();
+        battery.spend(2);
         if (timer>0 && --timer==0) { release(true); return; }
         if (++running%20==0) {
             if (!liquid.isEmpty()) liquid.drain(1,FluidAction.EXECUTE);
@@ -183,6 +203,7 @@ public final class CryoTank extends BlockEntity {
 
     @Override protected void saveAdditional(CompoundTag n, HolderLookup.Provider lookup) {
         super.saveAdditional(n,lookup);
+        development.save(n,false);
         n.putInt("Energy",battery.getEnergyStored());
         n.putInt("Liquid",liquid.getFluidAmount());
         n.putInt("Health",integrity);
@@ -193,6 +214,7 @@ public final class CryoTank extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag n, HolderLookup.Provider lookup) {
         super.loadAdditional(n,lookup);
+        development.load(n,n.contains("Chamber"));
         if (n.contains("Chamber")) {
             closed=n.getBoolean("Closed");
             targetVisual=Math.clamp(n.getInt("Chamber"),0,64);
@@ -210,6 +232,7 @@ public final class CryoTank extends BlockEntity {
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
         var n=new CompoundTag();
         n.putBoolean("Closed",closed);
+        development.save(n,true);
         n.putInt("Chamber",visualLevel());
         return n;
     }

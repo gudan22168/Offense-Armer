@@ -18,6 +18,13 @@ abstract class BurstRendererMixin {
             at = @At("RETURN"))
     private void offenseArmer$glide(AbstractClientPlayer player, PoseStack pose, float age, float yaw,
                                     float partial, float scale, CallbackInfo ci) {
+        float scan=com.cmcy.offense_armer.LabSeat.scanPose(player,partial);
+        if (scan>0) {
+            pose.translate(0,.91f,0);
+            pose.mulPose(Axis.XP.rotationDegrees(6*scan));
+            pose.translate(0,-.91f,0);
+            return;
+        }
         float blend = BurstPose.blend(player, partial);
         if (blend <= 0) return;
         float tilt = 78 + Mth.clamp(player.getViewXRot(partial), -35, 35) * 0.55f;

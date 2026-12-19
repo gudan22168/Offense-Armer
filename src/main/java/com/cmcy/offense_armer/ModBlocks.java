@@ -37,8 +37,9 @@ public class ModBlocks {
     public static final DeferredBlock<ArchiveComputerBlock> COMPUTER = BLOCKS.register("archive_computer",
             () -> new ArchiveComputerBlock(BlockBehaviour.Properties.of().strength(2).sound(SoundType.METAL)
                     .noOcclusion().lightLevel(state -> 5)));
-    public static final DeferredBlock<Block> DEVELOPER = BLOCKS.register("ability_developer_1",
-            () -> new Block(BlockBehaviour.Properties.of().strength(3).sound(SoundType.METAL)));
+    public static final DeferredBlock<DeveloperHead> DEVELOPER = BLOCKS.register("ability_developer_1",
+            () -> new DeveloperHead(BlockBehaviour.Properties.of().strength(3).sound(SoundType.METAL).noOcclusion()
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
 
     public static final DeferredBlock<NitrogenGeneratorBlock> NITROGEN_GENERATOR = BLOCKS.register("nitrogen_generator",
             () -> new NitrogenGeneratorBlock(BlockBehaviour.Properties.of().strength(3.0f).noOcclusion()));

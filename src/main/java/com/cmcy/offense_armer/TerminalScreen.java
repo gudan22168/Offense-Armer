@@ -135,11 +135,10 @@ public final class TerminalScreen extends Screen implements MenuAccess<TerminalM
         if (level == 0) {
             IndustrialUi.label(g,font,t("prep"),25,52,160,INK);
             boolean read=(menu.archives() & DevelopmentProgress.DARK_MAY)!=0;
-            g.renderItem(ModItems.COMPUTER.get().getDefaultInstance(),24,67);
-            g.renderItem(ModItems.DEVELOPER.get().getDefaultInstance(),24,88);
-            task(g,read,menu.research()!=0 && !read ? t("study") : t("download"),71);
-            task(g,menu.carryingDeveloper(),t("recover"),92);
-            paragraph(g,t(read ? "recovered_hint" : "prep_hint"),113);
+            g.renderItem(ModItems.DEVELOPER.get().getDefaultInstance(),24,67);
+            task(g,false,t("awaken"),71);
+            g.renderItem(ModItems.COMPUTER.get().getDefaultInstance(),24,88);
+            task(g,read,t("download"),92);
             return;
         }
         var skill=DevelopmentProgress.Skill.current(level);

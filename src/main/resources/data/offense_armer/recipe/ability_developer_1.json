@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IRI",
+    "CTC",
+    "IBI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "B": {
+      "item": "minecraft:copper_block"
+    },
+    "T": {
+      "type": "neoforge:components",
+      "items": "offense_armer:memory_card",
+      "components": {
+        "offense_armer:research": 1
+      }
+    }
+  },
+  "result": {
+    "id": "offense_armer:ability_developer_1"
+  }
+}

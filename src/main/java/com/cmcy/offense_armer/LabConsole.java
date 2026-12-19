@@ -94,7 +94,7 @@ public final class LabConsole extends AbstractContainerMenu {
                 data.set(1,Math.min(999,value(1)+1));
                 if (value(0)==0 && l.destroyBlock(pos,false)) {
                     l.playSound(null,pos,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,1,1.2f);
-                    player.displayClientMessage(Component.translatable("lab.open"),true);
+                    player.displayClientMessage(Component.translatable("lab.open"),false);
                     player.closeContainer();
                 }
             }

@@ -40,6 +40,14 @@ public final class LabProtection extends SavedData {
             return origin.relative(face.getClockWise(), x-33).relative(face, 29-z).above(y-8);
         }
 
+        boolean inside(BlockPos p) {
+            var a=at(1,-12,1);
+            var b=at(41,15,33);
+            return p.getX()>=Math.min(a.getX(),b.getX()) && p.getX()<=Math.max(a.getX(),b.getX())
+                    && p.getZ()>=Math.min(a.getZ(),b.getZ()) && p.getZ()<=Math.max(a.getZ(),b.getZ())
+                    && p.getY()>=a.getY() && p.getY()<=b.getY();
+        }
+
         boolean contains(BlockPos p) {
             int dx = p.getX()-origin.getX(), dz = p.getZ()-origin.getZ();
             int x = 33 - dx*face.getStepZ() + dz*face.getStepX();
@@ -122,11 +130,29 @@ public final class LabProtection extends SavedData {
         return data;
     }
 
+    // One quiet clue per facility visit. Chests, chairs and the puzzle keep their normal interaction.
+    private record Visit(BlockPos core,long time) {}
+    private final Map<net.minecraft.world.entity.player.Player,Visit> notices=new WeakHashMap<>();
+
+    @SubscribeEvent public static void interact(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        if (!(e.getLevel() instanceof ServerLevel l) || e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND
+                || e.getEntity().isSpectator() || l.getBlockState(e.getPos()).is(ModBlocks.CORE.get())) return;
+        var data=get(l);
+        var sites=data.chunks.get(ChunkPos.asLong(e.getPos()));
+        if (sites==null) return;
+        for (var site:sites) {
+            if (!site.contains(e.getPos()) || !site.inside(e.getEntity().blockPosition())) continue;
+            var player=e.getEntity();
+            var previous=data.notices.put(player,new Visit(site.origin(),l.getGameTime()));
+            if (previous!=null && previous.core.equals(site.origin()) && l.getGameTime()-previous.time<1200) return;
+            player.displayClientMessage(Component.translatable("lab.locked"),false);
+            return;
+        }
+    }
+
     @SubscribeEvent public static void start(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e) {
         if (e.getLevel() instanceof ServerLevel l && !e.getEntity().isCreative() && get(l).protects(e.getPos())) {
             e.setCanceled(true);
-            if (e.getAction()==net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action.START)
-                e.getEntity().displayClientMessage(Component.translatable("lab.locked"),true);
         }
     }
 
@@ -141,7 +167,6 @@ public final class LabProtection extends SavedData {
     @SubscribeEvent public static void mine(BlockEvent.BreakEvent e) {
         if (e.getLevel() instanceof ServerLevel level && !e.getPlayer().isCreative() && get(level).protects(e.getPos())) {
             e.setCanceled(true);
-            e.getPlayer().displayClientMessage(Component.translatable("lab.locked"),true);
         }
     }
 

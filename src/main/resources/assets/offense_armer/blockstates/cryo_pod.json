@@ -1,93 +1,183 @@
 {
   "variants": {
-    "facing=north,part=0,lit=true": {
+    "facing=north,part=0,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_0"
     },
-    "facing=east,part=0,lit=true": {
+    "facing=north,part=0,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_0"
+    },
+    "facing=east,part=0,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_0",
       "y": 90
     },
-    "facing=south,part=0,lit=true": {
+    "facing=east,part=0,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_0",
+      "y": 90
+    },
+    "facing=south,part=0,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_0",
       "y": 180
     },
-    "facing=west,part=0,lit=true": {
+    "facing=south,part=0,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_0",
+      "y": 180
+    },
+    "facing=west,part=0,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_0",
       "y": 270
     },
-    "facing=north,part=0,lit=false": {
+    "facing=west,part=0,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_0",
+      "y": 270
+    },
+    "facing=north,part=0,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_0_off"
     },
-    "facing=east,part=0,lit=false": {
+    "facing=north,part=0,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_0_off"
+    },
+    "facing=east,part=0,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_0_off",
       "y": 90
     },
-    "facing=south,part=0,lit=false": {
+    "facing=east,part=0,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_0_off",
+      "y": 90
+    },
+    "facing=south,part=0,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_0_off",
       "y": 180
     },
-    "facing=west,part=0,lit=false": {
+    "facing=south,part=0,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_0_off",
+      "y": 180
+    },
+    "facing=west,part=0,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_0_off",
       "y": 270
     },
-    "facing=north,part=1,lit=true": {
+    "facing=west,part=0,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_0_off",
+      "y": 270
+    },
+    "facing=north,part=1,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_1"
     },
-    "facing=east,part=1,lit=true": {
+    "facing=north,part=1,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_1"
+    },
+    "facing=east,part=1,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_1",
       "y": 90
     },
-    "facing=south,part=1,lit=true": {
+    "facing=east,part=1,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_1",
+      "y": 90
+    },
+    "facing=south,part=1,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_1",
       "y": 180
     },
-    "facing=west,part=1,lit=true": {
+    "facing=south,part=1,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_1",
+      "y": 180
+    },
+    "facing=west,part=1,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_1",
       "y": 270
     },
-    "facing=north,part=1,lit=false": {
+    "facing=west,part=1,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_1",
+      "y": 270
+    },
+    "facing=north,part=1,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_1_off"
     },
-    "facing=east,part=1,lit=false": {
+    "facing=north,part=1,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_1_off"
+    },
+    "facing=east,part=1,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_1_off",
       "y": 90
     },
-    "facing=south,part=1,lit=false": {
+    "facing=east,part=1,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_1_off",
+      "y": 90
+    },
+    "facing=south,part=1,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_1_off",
       "y": 180
     },
-    "facing=west,part=1,lit=false": {
+    "facing=south,part=1,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_1_off",
+      "y": 180
+    },
+    "facing=west,part=1,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_1_off",
       "y": 270
     },
-    "facing=north,part=2,lit=true": {
+    "facing=west,part=1,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_1_off",
+      "y": 270
+    },
+    "facing=north,part=2,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_2"
     },
-    "facing=east,part=2,lit=true": {
+    "facing=north,part=2,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_2"
+    },
+    "facing=east,part=2,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_2",
       "y": 90
     },
-    "facing=south,part=2,lit=true": {
+    "facing=east,part=2,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_2",
+      "y": 90
+    },
+    "facing=south,part=2,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_2",
       "y": 180
     },
-    "facing=west,part=2,lit=true": {
+    "facing=south,part=2,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_2",
+      "y": 180
+    },
+    "facing=west,part=2,lit=true,develop=false": {
       "model": "offense_armer:block/cryo_pod_2",
       "y": 270
     },
-    "facing=north,part=2,lit=false": {
+    "facing=west,part=2,lit=true,develop=true": {
+      "model": "offense_armer:block/induction_2",
+      "y": 270
+    },
+    "facing=north,part=2,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_2_off"
     },
-    "facing=east,part=2,lit=false": {
+    "facing=north,part=2,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_2_off"
+    },
+    "facing=east,part=2,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_2_off",
       "y": 90
     },
-    "facing=south,part=2,lit=false": {
+    "facing=east,part=2,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_2_off",
+      "y": 90
+    },
+    "facing=south,part=2,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_2_off",
       "y": 180
     },
-    "facing=west,part=2,lit=false": {
+    "facing=south,part=2,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_2_off",
+      "y": 180
+    },
+    "facing=west,part=2,lit=false,develop=false": {
       "model": "offense_armer:block/cryo_pod_2_off",
+      "y": 270
+    },
+    "facing=west,part=2,lit=false,develop=true": {
+      "model": "offense_armer:block/induction_2_off",
       "y": 270
     }
   }

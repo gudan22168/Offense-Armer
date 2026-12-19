@@ -17,7 +17,22 @@ abstract class BurstModelMixin {
                                          float yaw, float pitch, CallbackInfo ci) {
         // 第一人称渲染单手时原版传入 age = 0。
         if (age == 0 || !(entity instanceof AbstractClientPlayer player)) return;
-        float blend = BurstPose.blend(player, Mth.clamp(age - player.tickCount, 0f, 1f));
+        float partial=Mth.clamp(age-player.tickCount,0f,1f);
+        float scan=com.cmcy.offense_armer.LabSeat.scanPose(player,partial);
+        if (scan>0) {
+            var subject=(PlayerModel<?>)(Object)this;
+            subject.head.xRot=Mth.lerp(scan,subject.head.xRot,.14f);
+            subject.head.yRot*=1-scan;
+            subject.hat.copyFrom(subject.head);
+            subject.leftArm.xRot=Mth.lerp(scan,subject.leftArm.xRot,-.15f);
+            subject.rightArm.xRot=Mth.lerp(scan,subject.rightArm.xRot,-.15f);
+            subject.leftArm.zRot*=1-scan;
+            subject.rightArm.zRot*=1-scan;
+            subject.leftSleeve.copyFrom(subject.leftArm);
+            subject.rightSleeve.copyFrom(subject.rightArm);
+            return;
+        }
+        float blend = BurstPose.blend(player,partial);
         if (blend <= 0) return;
         var model = (PlayerModel<?>)(Object)this;
         model.head.xRot = Mth.lerp(blend, model.head.xRot, -0.98f + Mth.clamp(pitch, -45, 45) * 0.008f);

@@ -15,6 +15,9 @@ public class ModItems {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Offense_armer.MODID);
 
+    static final DeferredItem<Item> WAVE = ITEMS.registerSimpleItem("wave_module");
+    static final DeferredItem<Item> STIM = ITEMS.registerSimpleItem("neural_module");
+    static final DeferredItem<Item> SERUM = ITEMS.registerSimpleItem("development_serum",new Item.Properties().stacksTo(1));
     public static final DeferredItem<BlockItem> POD = ITEMS.register("cryo_pod",
             () -> new BlockItem(ModBlocks.POD.get(), new Item.Properties().stacksTo(8)));
     public static final DeferredItem<BlockItem> COMPUTER = ITEMS.register("archive_computer",
@@ -68,6 +71,9 @@ public class ModItems {
                         output.accept(COMPUTER.get());
                         output.accept(POD.get());
                         output.accept(DEVELOPER.get());
+                        output.accept(WAVE.get());
+                        output.accept(STIM.get());
+                        output.accept(SERUM.get());
                         output.accept(MEMORY_CARD.get());
                         output.accept(MemoryCardItem.researchCopy());
                         output.accept(NITROGEN_BOTTLE.get());

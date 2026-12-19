@@ -11,15 +11,20 @@ public final class PodLinks extends BlockEntity {
     private final List<BlockPos> links=new ArrayList<>();
     PodLinks(BlockPos p, BlockState s) { super(ModBlocks.COMPUTER_BE.get(),p,s); }
 
-    int size() { return links.size(); }
+    private void prune() {
+        if (level!=null && !level.isClientSide && links.removeIf(p -> level.hasChunkAt(p)
+                && level.getBlockEntity(p) instanceof CryoTank t && t.developer())) setChanged();
+    }
+    int size() { prune(); return links.size(); }
     BlockPos position(int i) { return i>=0 && i<size() ? links.get(i) : null; }
     CryoTank get(int i) {
         var p=position(i);
-        return p!=null && level.hasChunkAt(p) && level.getBlockEntity(p) instanceof CryoTank t ? t : null;
+        return p!=null && level.hasChunkAt(p) && level.getBlockEntity(p) instanceof CryoTank t && !t.developer() ? t : null;
     }
 
     // Only an explicit link operation searches block entities. Do not force nearby chunks to load.
     void connect(ServerLevel l) {
+        prune();
         links.removeIf(p -> l.hasChunkAt(p) && !(l.getBlockEntity(p) instanceof CryoTank));
         int cx=worldPosition.getX()>>4, cz=worldPosition.getZ()>>4;
         for (int x=cx-2;x<=cx+2;x++) for (int z=cz-2;z<=cz+2;z++) {
@@ -27,7 +32,7 @@ public final class PodLinks extends BlockEntity {
             if (chunk==null) continue;
             for (var e : chunk.getBlockEntities().entrySet()) {
                 var p=e.getKey();
-                if (e.getValue() instanceof CryoTank && p.closerThan(worldPosition,32) && !links.contains(p)
+                if (e.getValue() instanceof CryoTank tank && !tank.developer() && p.closerThan(worldPosition,32) && !links.contains(p)
                         && links.size()<128) links.add(p.immutable());
             }
         }

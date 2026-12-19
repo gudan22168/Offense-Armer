@@ -1,0 +1,6 @@
+{
+  "parent": "offense_armer:block/lab_hatch",
+  "textures": {
+    "skin": "offense_armer:block/induction_glass"
+  }
+}

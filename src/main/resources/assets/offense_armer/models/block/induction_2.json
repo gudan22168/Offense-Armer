@@ -1,0 +1,6 @@
+{
+  "parent": "offense_armer:block/cryo_pod_2",
+  "textures": {
+    "skin": "offense_armer:block/induction"
+  }
+}

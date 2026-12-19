@@ -33,7 +33,7 @@ public class PowerLinkerItem extends Item {
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext ctx) {
         // Select or bind before the machine can consume the click to open its UI.
         var state=ctx.getLevel().getBlockState(ctx.getClickedPos());
-        return state.is(ModBlocks.GEOTHERMAL_PLANT.get()) || state.is(ModBlocks.POD.get())
+        return state.is(ModBlocks.GEOTHERMAL_PLANT.get()) || state.is(ModBlocks.POD.get()) || state.is(ModBlocks.DEVELOPER.get())
                 ? useOn(ctx) : InteractionResult.PASS;
     }
 
@@ -68,7 +68,7 @@ public class PowerLinkerItem extends Item {
         }
 
         // The entire pod is a single endpoint. Other mods retain sneak-to-bind.
-        if (player.isShiftKeyDown() || state.is(ModBlocks.POD.get())) {
+        if (player.isShiftKeyDown() || state.is(ModBlocks.POD.get()) || state.is(ModBlocks.DEVELOPER.get())) {
             if (!level.isClientSide()) {
                 handleLink(player, stack, pos, level);
             }
@@ -80,6 +80,7 @@ public class PowerLinkerItem extends Item {
     /** 多方块机器（如制氮机）主方块不在点击位置时，解析到真正带方块实体/能量能力的那一格。 */
     private static BlockPos resolveTarget(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
+        if (state.is(ModBlocks.DEVELOPER.get()) && DeveloperHead.below(level,pos)!=null) return pos.below(3);
         if (state.is(ModBlocks.POD.get())) return pos.below(state.getValue(CryoPod.PART));
         if (state.getBlock() instanceof NitrogenGeneratorBlock
                 && state.hasProperty(NitrogenGeneratorBlock.PART)

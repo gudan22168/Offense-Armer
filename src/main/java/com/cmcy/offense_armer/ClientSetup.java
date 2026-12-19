@@ -37,6 +37,11 @@ public class ClientSetup {
     }
 
     @SubscribeEvent
+    public static void scannerModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional e) {
+        ScanRing.register(e);
+    }
+
+    @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(TOGGLE_ABILITY_KEY);
         event.register(BURST_KEY);

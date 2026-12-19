@@ -18,11 +18,12 @@ import net.minecraft.world.phys.shapes.*;
 
 public final class CryoPod extends HorizontalDirectionalBlock implements EntityBlock {
     static final IntegerProperty PART = IntegerProperty.create("part",0,2);
+    static final BooleanProperty DEVELOP=BooleanProperty.create("develop");
     static final BooleanProperty LIT = BlockStateProperties.LIT;
     private static final MapCodec<CryoPod> CODEC = simpleCodec(CryoPod::new);
-    CryoPod(Properties p) { super(p); }
+    CryoPod(Properties p) { super(p); registerDefaultState(defaultBlockState().setValue(DEVELOP,false)); }
     @Override protected MapCodec<CryoPod> codec() { return CODEC; }
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(FACING,PART,LIT); }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(FACING,PART,LIT,DEVELOP); }
     @Override public BlockEntity newBlockEntity(BlockPos p, BlockState s) {
         return s.getValue(PART)==0 ? new CryoTank(p,s) : null;
     }
@@ -46,6 +47,7 @@ public final class CryoPod extends HorizontalDirectionalBlock implements EntityB
     @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState to, boolean moving) {
         if (!to.is(this) && !l.isClientSide) {
             BlockPos base=p.below(s.getValue(PART));
+            DeveloperHead.detach(l,base.above(3));
             if (l.getBlockEntity(base) instanceof CryoTank tank) tank.release(false);
             for (int i=0;i<3;i++) {
                 var other=base.above(i);
@@ -57,6 +59,11 @@ public final class CryoPod extends HorizontalDirectionalBlock implements EntityB
     }
     @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState s, Level l, BlockPos p, Player player,
                                                         InteractionHand hand, BlockHitResult hit) {
+        if (s.getValue(DEVELOP) && !stack.isEmpty() && !stack.is(ModItems.POWER_LINKER.get())) {
+            if (!l.isClientSide && !player.isSpectator() && l.getBlockEntity(p.below(s.getValue(PART))) instanceof CryoTank tank)
+                tank.development.use(player,hand);
+            return ItemInteractionResult.sidedSuccess(l.isClientSide);
+        }
         if (!stack.is(ModItems.LIQUID_NITROGEN_BOTTLE.get())) {
             return stack.isEmpty() ? ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
                     : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
@@ -69,7 +76,10 @@ public final class CryoPod extends HorizontalDirectionalBlock implements EntityB
     }
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player user, BlockHitResult hit) {
         if (!l.isClientSide && !user.isSpectator() && l.getBlockEntity(p.below(s.getValue(PART))) instanceof CryoTank tank) {
-            if (user.isShiftKeyDown() || !tank.enter(user)) tank.status(user);
+            if (tank.developer()) {
+                if (user.isShiftKeyDown()) tank.development.status(user);
+                else tank.development.start(user);
+            } else if (user.isShiftKeyDown() || !tank.enter(user)) tank.status(user);
         }
         return InteractionResult.sidedSuccess(l.isClientSide);
     }

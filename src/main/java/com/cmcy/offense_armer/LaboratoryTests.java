@@ -223,8 +223,23 @@ public class LaboratoryTests {
             t.assertTrue(locks.protects(wall) && !locks.protects(t.absolutePos(lab(21,1,17))),"Template protection");
             var saved=locks.save(new net.minecraft.nbt.CompoundTag(),world.registryAccess());
             t.assertTrue(LabProtection.read(saved,world.registryAccess()).protects(wall),"Lost lock on reload");
-            var op=new FakePlayer(world,new GameProfile(UUID.randomUUID(),"Engineer"));
+            var op=new FakePlayer(world,new GameProfile(UUID.randomUUID(),"Engineer")) {
+                int messages;
+                @Override public void displayClientMessage(net.minecraft.network.chat.Component c,boolean overlay) {
+                    if (!overlay && c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc
+                            && "lab.locked".equals(tc.getKey())) messages++;
+                }
+            };
+            var click=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+                    op,InteractionHand.MAIN_HAND,wall,new net.minecraft.world.phys.BlockHitResult(
+                    Vec3.atCenterOf(wall),net.minecraft.core.Direction.NORTH,wall,false));
+            op.moveTo(Vec3.atBottomCenterOf(anchor.above(40)));
+            LabProtection.interact(click);
+            t.assertTrue(op.messages==0,"Gave a clue outside");
             op.moveTo(Vec3.atBottomCenterOf(anchor.north(2)));
+            LabProtection.interact(click);
+            LabProtection.interact(click);
+            t.assertTrue(op.messages==1 && !click.isCanceled(),"Protection hint spam or blocked interaction");
             var event=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(
                     world,wall,world.getBlockState(wall),op);
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
@@ -467,6 +482,142 @@ public class LaboratoryTests {
             if (room.equals("dorm") || room.equals("cinema")) t.assertTrue(notes > 0 && notes < 25, "Note rarity");
             if (room.equals("equipment")) t.assertTrue(grenade, "No grenade drops");
         }
+        t.succeed();
+    }
+
+    private static final BlockPos BASE=new BlockPos(1,1,1);
+    private static final BlockPos HEAD=BASE.above(3);
+    private static final InteractionHand HAND=InteractionHand.MAIN_HAND;
+
+    private static net.minecraft.server.level.ServerPlayer subject(GameTestHelper t) {
+        var level=t.getLevel();
+        var id=new GameProfile(UUID.randomUUID(),"Subject");
+        // FakePlayer rejects all mounts. Use its no-op connection with standard player riding logic.
+        var player=new net.minecraft.server.level.ServerPlayer(level.getServer(),level,id,
+                net.minecraft.server.level.ClientInformation.createDefault());
+        player.connection=new FakePlayer(level,id).connection;
+        player.moveTo(Vec3.atBottomCenterOf(t.absolutePos(BASE.north())));
+        return player;
+    }
+
+    private static void apply(GameTestHelper t,net.minecraft.world.entity.player.Player user,BlockPos pos,Item item) {
+        user.setItemInHand(HAND,new ItemStack(item));
+        t.useBlock(pos,user);
+    }
+
+    private static void assemble(GameTestHelper t,net.minecraft.world.entity.player.Player user) {
+        t.setBlock(HEAD,ModBlocks.DEVELOPER.get());
+        apply(t,user,HEAD,ModItems.STIM.get());
+        t.assertTrue(user.getMainHandItem().is(ModItems.STIM.get()) && t.getBlockState(HEAD).getValue(DeveloperHead.STAGE)==0,
+                "Out-of-order installation");
+        apply(t,user,HEAD,ModItems.WAVE.get());
+        t.assertTrue(user.getMainHandItem().isEmpty() && t.getBlockState(HEAD).getValue(DeveloperHead.STAGE)==1,"Wave socket");
+        apply(t,user,HEAD,ModItems.STIM.get());
+        t.assertTrue(user.getMainHandItem().isEmpty() && t.getBlockState(HEAD).getValue(DeveloperHead.STAGE)==2,"Stim socket");
+        apply(t,user,HEAD,ModItems.MEMORY_CARD.get());
+        t.assertTrue(user.getMainHandItem().is(ModItems.MEMORY_CARD.get()) &&
+                t.getBlockState(HEAD).getValue(DeveloperHead.STAGE)==3,"Terminal consumed");
+        for (int i=0;i<3;i++) t.assertTrue(t.getBlockState(BASE.above(i)).getValue(CryoPod.DEVELOP),"Split shell");
+    }
+
+    @GameTest(template="test_empty")
+    public static void developerRecipes(GameTestHelper t) {
+        var l=t.getLevel();
+        var shard=new ItemStack(Items.AMETHYST_SHARD);
+        var awkward=net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,net.minecraft.world.item.alchemy.Potions.AWKWARD);
+        var water=net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,net.minecraft.world.item.alchemy.Potions.WATER);
+        t.assertTrue(l.potionBrewing().mix(shard,awkward).is(ModItems.SERUM.get())
+                && !l.potionBrewing().mix(shard,water).is(ModItems.SERUM.get()),"Wrong brewing input");
+        craft(t,ModItems.WAVE.get(),1,3,Items.IRON_NUGGET,Items.COPPER_INGOT,Items.IRON_NUGGET,
+                Items.LAPIS_LAZULI,Items.QUARTZ,Items.LAPIS_LAZULI,Items.IRON_NUGGET,Items.REDSTONE,Items.IRON_NUGGET);
+        craft(t,ModItems.STIM.get(),1,3,Items.IRON_NUGGET,Items.GOLD_INGOT,Items.IRON_NUGGET,
+                Items.COPPER_INGOT,Items.REPEATER,Items.COPPER_INGOT,Items.IRON_NUGGET,Items.GOLD_INGOT,Items.IRON_NUGGET);
+        var card=new ItemStack(ModItems.MEMORY_CARD.get());
+        var ingot=new ItemStack(Items.IRON_INGOT);
+        var comparator=new ItemStack(Items.COMPARATOR);
+        var input=CraftingInput.of(3,3,java.util.List.of(ingot,new ItemStack(Items.REDSTONE_BLOCK),ingot,
+                comparator,card,comparator,ingot,new ItemStack(Items.COPPER_BLOCK),ingot));
+        var recipe=l.getRecipeManager().byKey(id("ability_developer_1")).orElseThrow().value();
+        var shaped=(net.minecraft.world.item.crafting.ShapedRecipe)recipe;
+        t.assertTrue(!shaped.matches(input,l),"Blank terminal unlocked a copy");
+        MemoryCardItem.writeDarkMay(card);
+        t.assertTrue(shaped.matches(input,l) && MemoryCardItem.data(shaped.getRemainingItems(input).get(4))!=0,"Blueprint lost");
+        t.succeed();
+    }
+
+    @GameTest(template="test_empty")
+    public static void developerIsolation(GameTestHelper t) {
+        var tank=placePod(t,BASE);
+        var user=subject(t);
+        var pc=BASE.east(2);
+        t.setBlock(pc,ModBlocks.COMPUTER.get());
+        var links=(PodLinks)t.getBlockEntity(pc);
+        links.connect(t.getLevel());
+        t.assertTrue(links.get(0)==tank,"Missing initial link");
+        tank.fillBottle();
+        tank.power().receiveEnergy(500,false);
+        assemble(t,user);
+        t.assertTrue(links.get(0)==null && !tank.fillBottle(),"Stale controller or fill");
+        links.connect(t.getLevel());
+        t.assertTrue(links.size()==0 && t.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,
+                t.absolutePos(BASE),net.minecraft.core.Direction.DOWN)==null,"Converted pod reconnected");
+        apply(t,user,BASE,ModItems.SERUM.get());
+        t.assertTrue(!tank.development.charged() && user.getMainHandItem().is(ModItems.SERUM.get()),"Mixed fluids");
+        apply(t,user,BASE.above(2),Items.GLASS_BOTTLE);
+        t.assertTrue(tank.liquid.isEmpty() && user.getMainHandItem().is(ModItems.LIQUID_NITROGEN_BOTTLE.get()),"Bad coolant recovery");
+        apply(t,user,BASE,ModItems.ABILITY_POTION_1.get());
+        t.assertTrue(!tank.development.charged(),"Creative item substituted for serum");
+        apply(t,user,BASE,ModItems.SERUM.get());
+        t.assertTrue(tank.development.charged() && user.getMainHandItem().is(Items.GLASS_BOTTLE),"No empty bottle");
+        apply(t,user,BASE,Items.AIR);
+        t.assertTrue(user.isPassenger() && tank.visualLevel()==64,"Player failed to enter");
+        for (int i=0;i<30;i++) tank.tick();
+        t.assertTrue(!user.isPassenger() && tank.development.charged() && !tank.closed(),"Power loss consumed serum");
+        t.setBlock(HEAD,Blocks.AIR);
+        links.connect(t.getLevel());
+        t.assertTrue(!tank.developer() && tank.fillBottle() && links.get(0)==tank,"Ordinary pod not restored");
+        t.succeed();
+    }
+
+    @GameTest(template="test_empty")
+    public static void developerAwakening(GameTestHelper t) {
+        var tank=placePod(t,BASE);
+        var user=subject(t);
+        var other=subject(t);
+        assemble(t,user);
+        apply(t,user,BASE,ModItems.SERUM.get());
+        t.assertTrue(!tank.development.charged() && user.getMainHandItem().is(ModItems.SERUM.get()),"Unpowered injection");
+        for (int i=0;i<10;i++) tank.power().receiveEnergy(500,false);
+        t.useBlock(BASE,user);
+        var interrupted=subject(t);
+        apply(t,interrupted,BASE.above(),Items.AIR);
+        t.assertTrue(interrupted.isPassenger() && !tank.enter(other),"Occupied pod");
+        tank.tick();
+        var firstSeat=interrupted.getVehicle();
+        interrupted.stopRiding();
+        firstSeat.tick();
+        user.setItemInHand(HAND,ItemStack.EMPTY);
+        var registry=t.getLevel().registryAccess();
+        var snapshot=tank.saveWithoutMetadata(registry);
+        var copy=new CryoTank(t.absolutePos(BASE),tank.getBlockState());
+        copy.loadWithComponents(snapshot,registry);
+        t.assertTrue(copy.development.charged() && !copy.closed(),"Dose not persistent");
+        t.useBlock(BASE,user);
+        apply(t,other,BASE,Items.AIR);
+        var ability=user.getData(ModAttachments.NITROGEN_ABILITY.get());
+        for (int i=0;i<PodDevelopment.DURATION-1;i++) tank.tick();
+        t.assertTrue(user.isPassenger() && !other.isPassenger() && ability.getLevel()==0,"Interrupted scan credited");
+        tank.tick();
+        t.assertTrue(!user.isPassenger() && ability.getLevel()==1 && ability.getNitrogen()==ability.getMaxNitrogen()
+                && !tank.development.charged() && !tank.closed() && other.getData(ModAttachments.NITROGEN_ABILITY.get()).getLevel()==0,"Bad awakening");
+        apply(t,user,BASE,ModItems.SERUM.get());
+        apply(t,user,BASE,Items.AIR);
+        t.assertTrue(!user.isPassenger() && tank.development.charged(),"Repeated awakening");
+        LabSeat.at(t.getLevel(),t.absolutePos(BASE)).tick();
+        t.useBlock(BASE,other);
+        t.assertTrue(other.isPassenger(),"Second operator blocked");
+        t.setBlock(BASE.above(),Blocks.AIR);
+        t.assertTrue(!other.isPassenger() && t.getBlockState(HEAD).getValue(DeveloperHead.STAGE)==0,"Broken stack still scanning");
         t.succeed();
     }
 }
